@@ -1190,6 +1190,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "net"
+version = "0.1.0"
+dependencies = [
+ "harness",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "nix"
 version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1692,7 +1701,9 @@ dependencies = [
  "harness",
  "js-sys",
  "kira",
+ "net",
  "pixels",
+ "serde_json",
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",

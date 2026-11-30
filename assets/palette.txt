@@ -1,0 +1,57 @@
+# The game's colors: 31 of the engine's 32. Each material is a ramp, dark to
+# light, its darks shifted toward blue and purple. Sprites are filled flat in a
+# ramp's middle key and shaded by the engine.
+
+# Outlines, glints and bubbles, and bioluminescence and sonar.
+k ink         #0b1020
+w foam        #eef6f2
+c glow        #7df9ff
+
+# Water, from the trench to the surface: depth is its color.
+1 water_1     #0d1330
+2 water_2     #14204a
+3 water_3     #1a3464
+4 water_4     #1f4f80
+5 water_5     #277394
+6 water_6     #3d9ea6
+7 water_7     #8fd3bd
+
+R rock_dark   #24263f
+r rock        #3a3d5c
+q rock_mid    #5b6079
+Q rock_light  #878d99
+
+S silt_dark   #6b5a52
+s silt        #a18b6c
+T silt_light  #d6c394
+
+# The warm things the player reads: the sub, relics, wrecks and lift bags.
+H hull_dark   #a8472b
+h hull        #e58b2a
+Y hull_light  #ffd35c
+
+M stone_dark  #7b6b86
+m stone       #c4b5ad
+N stone_light #f2e8d5
+
+U rust_dark   #5c2434
+u rust        #a8423a
+V rust_light  #e07a52
+
+# The lift bag's dark shade is rust_dark.
+b bag         #e0527a
+B bag_light   #ff9eb0
+
+G kelp_dark   #1c4a3e
+g kelp        #3c8a4e
+L kelp_light  #9ad15c
+
+# rust comes before bag, so rust_dark's ramp is rust.
+ramp water 1 2 3 4 5 6 7
+ramp rock R r q Q
+ramp silt S s T
+ramp hull H h Y
+ramp stone M m N
+ramp rust U u V
+ramp bag U b B
+ramp kelp G g L

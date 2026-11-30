@@ -14,10 +14,12 @@ A side-view, non-combat submarine salvage game on Clanker Engine, a 2D engine in
 - The canvas is 320×180. The window scales it ×4, and screenshots ×2 unless `--scale` says otherwise.
 - The origin is top-left, +x is right, +y is down. Units are pixels and seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
-- `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `reclaimer` and `TITLE` `Reclaimer`. `tuning.toml` holds its tuning, `bg_color = "#202838"`, the clear color. Asset files go in `assets/`, which does not exist yet.
+- `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `reclaimer` and `TITLE` `Reclaimer`. `tuning.toml` holds its tuning, `bg_color = "#202838"`, the clear color. Asset files go in `assets/`, each listed in `Game::ASSETS`.
+- `assets/palette.txt` is the game's colors, 31 of the engine's 32, each material a ramp from dark to light: `water` (keys `1` to `7`, trench to surface), `rock`, `silt`, `hull`, `stone`, `rust`, `bag` and `kelp`, with `k` ink, `w` foam and `c` glow in no ramp. One slot is spare.
+- The art is flat-fill pixel art: fill a sprite in its ramps' middle keys with `shade topleft` and `outline ramp k`. Water is cool and its color is the depth; the sub (`hull`), relics (`stone`) and lift bags (`bag`) are the warm things. Darkness is the engine's lights layer, not paint, and the HUD is drawn after it: `w` for a readout, `Y` for caution, `b` for danger.
 - The buttons are `left`, `right`, `up`, `down`, `a`, `b` and `start`. In the window: arrows or WASD, Space or Z for `a`, X for `b`, Enter for `start`. Game code reads `Input`, never keys.
 - The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. The guide has the rest.
-- `tests/dependencies.rs` checks the dependencies, and `tests/world.rs` the assets folder and the cleared canvas.
+- `tests/dependencies.rs` checks the dependencies, `tests/world.rs` the assets folder and the cleared canvas, and `tests/palette.rs` the palette's ramps.
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for every system from it.
 
 ## Working rules

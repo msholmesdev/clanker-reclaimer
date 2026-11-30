@@ -45,8 +45,11 @@ impl Game for World {
 
     /// Every file in `assets/`, by its path from that folder,
     /// embedded with `include_bytes!`. A test fails on a file there that this list
-    /// leaves out. None yet.
-    const ASSETS: &'static [AssetFile<'static>] = &[];
+    /// leaves out. Only the palette yet.
+    const ASSETS: &'static [AssetFile<'static>] = &[AssetFile {
+        name: "palette.txt",
+        bytes: include_bytes!("../assets/palette.txt"),
+    }];
 
     type Tuning = Tuning;
     type Event = Event;

@@ -163,6 +163,7 @@ Keep these in data files, not code, so difficulty can be adjusted without rebuil
 - **Relics:** money, story, or both? Proposed: both, with major relics carrying the story.
 - **The mystery:** what is at the bottom, and what do the relics add up to?
 - **Crew:** named characters or anonymous hires?
-- **Art and audio direction:** not discussed yet.
+- **Art direction:** flat-fill pixel art on the 320×180 canvas, chosen 2026-11-30: cool water whose color is the depth, warm sub, relics and lift bags, darkness from the engine's lights. The palette is `assets/palette.txt`.
+- **Audio direction:** not discussed yet.
 
 All numbers in this document are placeholders to be tuned in playtesting.

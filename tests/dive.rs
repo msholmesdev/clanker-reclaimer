@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{drive, hud_text, play, salvage_on_sub, tuning};
+use common::{drive, hud_text, play, put_relic, put_sub, salvage_on_sub, tuning};
 use engine::prelude::*;
 use reclaimer::{DiveTuning, Ending, Event, Tuning, World};
 
@@ -26,9 +26,17 @@ fn the_crew_breathes_the_tank_down_and_the_motor_spends_more() {
         dive.motor = 3.0;
     });
     let (resting, _) = play(tuning.clone(), "wait:600");
-    assert!(close(resting.dive.air, 940.0), "{} litres after 10 s at rest", resting.dive.air);
+    assert!(
+        close(resting.dive.air, 940.0),
+        "{} litres after 10 s at rest",
+        resting.dive.air
+    );
     let (moving, _) = play(tuning, "right:600");
-    assert!(close(moving.dive.air, 910.0), "{} litres after 10 s of thrust", moving.dive.air);
+    assert!(
+        close(moving.dive.air, 910.0),
+        "{} litres after 10 s of thrust",
+        moving.dive.air
+    );
 }
 
 #[test]
@@ -39,20 +47,35 @@ fn filling_the_bag_draws_from_the_tank() {
     });
     let tank = tuning.dive.tank;
     let (world, _) = play(tuning, "a wait:5 a:120");
-    let bag = world.bag.as_ref().expect("a bag");
+    let bag = common::bag(&world);
     let breathed = 6.0 * world.tick as f32 * DT;
     let drawn = tank - breathed - world.dive.air;
-    assert!(bag.air > 100.0, "two seconds of air put {} litres in the bag", bag.air);
-    assert!((drawn - bag.air).abs() < 0.5, "the tank gave {drawn}, the bag holds {}", bag.air);
+    assert!(
+        bag.air > 100.0,
+        "two seconds of air put {} litres in the bag",
+        bag.air
+    );
+    assert!(
+        (drawn - bag.air).abs() < 0.5,
+        "the tank gave {drawn}, the bag holds {}",
+        bag.air
+    );
 }
 
 #[test]
 fn an_empty_tank_cannot_fill_the_bag() {
     let tuning = with_dive("shaft", |dive| dive.tank = 40.0);
     let (world, _) = play(tuning, "a wait:5 a:120");
-    assert!(world.payoff.is_some(), "the dive went on with an empty tank");
-    let bag = world.bag.as_ref().expect("a bag");
-    assert!(bag.air < 40.0, "the bag holds {} litres from a tank of 40", bag.air);
+    assert!(
+        world.payoff.is_some(),
+        "the dive went on with an empty tank"
+    );
+    let bag = common::bag(&world);
+    assert!(
+        bag.air < 40.0,
+        "the bag holds {} litres from a tank of 40",
+        bag.air
+    );
 }
 
 #[test]
@@ -64,16 +87,25 @@ fn an_empty_tank_ends_the_dive_and_loses_the_hold() {
     let mut world = World::new(1, tuning);
     salvage_on_sub(&mut world, 0);
     let events = drive(&mut world, "wait:660");
-    assert_eq!(world.dive.cargo.len(), 1, "the piece on the sub was not taken");
+    assert_eq!(
+        world.dive.cargo.len(),
+        1,
+        "the piece on the sub was not taken"
+    );
     let payoff = world.payoff.as_ref().expect("the dive ended");
     assert_eq!(payoff.ending, Ending::OutOfAir);
     assert_eq!(payoff.total, 0, "the hold was sold: {payoff:?}");
     assert_eq!(world.career.bank, 0);
     assert!(payoff.lines.iter().any(|line| !line.kept && line.value > 0));
-    let ended = events.iter().position(|event| matches!(event, Event::OutOfAir { .. }));
+    let ended = events
+        .iter()
+        .position(|event| matches!(event, Event::OutOfAir { .. }));
     assert!(ended.is_some(), "{events:?}");
     let frames = payoff.frames;
-    assert!((599..=601).contains(&frames), "the air ran out on step {frames}, not about 600");
+    assert!(
+        (599..=601).contains(&frames),
+        "the air ran out on step {frames}, not about 600"
+    );
     assert!(hud_text(&world).contains(&"DIVE 1: OUT OF AIR".to_string()));
 }
 
@@ -107,26 +139,30 @@ fn a_hull_strained_to_nothing_ends_the_dive() {
     let payoff = world.payoff.as_ref().expect("the dive ended");
     assert_eq!(payoff.ending, Ending::HullBreached);
     assert_eq!(world.dive.hull, 0.0);
-    assert!(events.iter().any(|(_, event)| matches!(event, Event::HullBreached { .. })));
+    assert!(
+        events
+            .iter()
+            .any(|(_, event)| matches!(event, Event::HullBreached { .. }))
+    );
     assert!(hud_text(&world).contains(&"DIVE 1: HULL BREACHED".to_string()));
 }
 
 #[test]
 fn start_surfaces_only_at_the_barge() {
     // The sub starts under the barge, but too deep to dock.
-    let (start, _) = play(Tuning::default(), "");
+    let (start, _) = play(tuning("dive"), "");
     assert!(!start.docked());
-    let (world, _) = play(Tuning::default(), "start wait:5");
+    let (world, _) = play(tuning("dive"), "start wait:5");
     assert!(world.payoff.is_none(), "start ended the dive 3 m down");
 
     // Away from the barge, at the surface: no.
-    let (away, _) = play(Tuning::default(), "right:150 up:60 wait:30 start");
+    let (away, _) = play(tuning("dive"), "right:150 up:60 wait:30 start");
     assert!(!away.docked() && away.payoff.is_none());
 
-    let (docked, _) = play(Tuning::default(), "up:60 wait:30");
+    let (docked, _) = play(tuning("dive"), "up:60 wait:30");
     assert!(docked.docked());
     assert!(hud_text(&docked).contains(&"ENTER: SURFACE AND SELL".to_string()));
-    let (world, events) = play(Tuning::default(), "up:60 wait:30 start");
+    let (world, events) = play(tuning("dive"), "up:60 wait:30 start");
     let payoff = world.payoff.as_ref().expect("the dive ended");
     assert_eq!(payoff.ending, Ending::Surfaced);
     let surfaced = (events.iter()).any(|(_, event)| matches!(event, Event::Surfaced { .. }));
@@ -135,7 +171,7 @@ fn start_surfaces_only_at_the_barge() {
 
 #[test]
 fn surfacing_sells_the_hold() {
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, tuning("dive"));
     salvage_on_sub(&mut world, 0);
     let value = world.salvage[0].value;
     drive(&mut world, "up:60 wait:30 start");
@@ -151,34 +187,45 @@ fn surfacing_sells_the_hold() {
 
 #[test]
 fn a_recovered_relic_is_paid_for_by_its_condition() {
-    // Ten seconds of air and hands off: the lift runs away and is knocked.
-    let tuning = with_dive("shaft", |dive| dive.rating = 100.0);
-    let mut world = World::new(1, tuning);
-    drive(&mut world, "a wait:5 a:600 wait:3000");
-    let condition = world.readout().condition;
-    assert!(condition < 100.0 && world.relic.fate.is_some());
+    // The relic brought to the hook a little harmed, hooked, and winched aboard.
+    let mut world = World::new(1, tuning("shaft"));
+    let hook = world.hook_point().expect("the hook");
+    put_relic(&mut world, hook + vec2(10.0, 0.0), 0.0);
+    put_sub(&mut world, hook + vec2(-20.0, 0.0));
+    world.relic.condition = 70.0;
+    drive(&mut world, "a");
+    assert!(world.crane.hooked);
+    put_sub(&mut world, hook + vec2(-60.0, 40.0));
+    drive(&mut world, "wait:3000");
+    assert!(
+        world.relic.fate.is_some(),
+        "the crane has not taken it aboard"
+    );
     drive(&mut world, "up:900 wait:60 start");
     let payoff = world.payoff.as_ref().expect("the dive ended");
     assert_eq!(payoff.ending, Ending::Surfaced);
     let relic = &payoff.lines[0];
-    let worth = (world.tuning.relic.value as f32 * condition / 100.0).round() as u32;
-    assert!(relic.kept && relic.name == "RELIC");
+    let worth = (world.relic_kind().value as f32 * 0.7).round() as u32;
+    assert!(relic.kept && relic.name == "TABLET", "{relic:?}");
     assert_eq!(relic.value, worth);
     assert_eq!(payoff.total, worth);
 }
 
 #[test]
 fn a_relic_left_in_the_water_earns_nothing() {
-    let (world, _) = play(Tuning::default(), "up:60 wait:30 start");
+    let (world, _) = play(tuning("dive"), "up:60 wait:30 start");
     let payoff = world.payoff.as_ref().expect("the dive ended");
     let relic = &payoff.lines[0];
-    assert_eq!((relic.name.as_str(), relic.detail.as_str()), ("RELIC", "LEFT"));
+    assert_eq!(
+        (relic.name.as_str(), relic.detail.as_str()),
+        ("TABLET", "LEFT")
+    );
     assert!(!relic.kept);
 }
 
 #[test]
 fn start_dives_again_with_the_bank_kept() {
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, tuning("dive"));
     salvage_on_sub(&mut world, 0);
     drive(&mut world, "up:60 wait:30 start wait:5");
     let bank = world.career.bank;

@@ -15,13 +15,20 @@ lamp_radius = 80.0       # pixels
 lamp_half_angle = 0.45   # radians
 
 [relic]
-mass = 300.0             # kg, what the lift has to get moving
-wet_weight = 120.0       # kg, what the lift has to carry
+kind = "seed"            # one of the kinds below, or "seed" for the seed to pick
 drag_linear = 80.0       # N per m/s
 drag_square = 80.0       # N per (m/s)²
-fragile_above = 1.0      # m/s: a knock that changes its speed by more harms it
-loss_per_mps = 25.0      # condition lost per m/s above that, in points of 100
-value = 600              # what it earns whole; less by its condition
+spin_drag = 1.5          # a second: the share of its spin the water takes
+loss_per_mps = 25.0      # condition lost per m/s above fragile_above, in points of 100
+tilt_loss = 5.0          # condition lost a second while tilted past max_tilt
+# mass in kg is what the lift gets moving, wet_weight in kg what it carries;
+# a knock that changes its speed by more than fragile_above m/s harms it, and it
+# earns its value whole. Each kind's shape and attach points are in src/relic.rs.
+kinds = [
+    { name = "tablet", mass = 300.0, wet_weight = 120.0, fragile_above = 1.0, value = 600 },
+    { name = "column", mass = 450.0, wet_weight = 200.0, fragile_above = 1.0, value = 1000, max_tilt = 0.35 },
+    { name = "vase", mass = 60.0, wet_weight = 30.0, fragile_above = 0.5, value = 700 },
+]
 
 [bag]
 mass = 20.0              # kg
@@ -29,16 +36,29 @@ base_lift = 2.0          # kg: the empty bag floats, so its rope stays up
 v_max = 200.0            # litres: air beyond it spills
 fill_rate = 15.0         # litres a second, at the bag's depth
 vent_rate = 20.0         # litres a second, at the bag's depth
-rope = 3.4               # m, from the relic's middle to the bag's
+rope = 3.4               # m, from the attach point to the bag's middle
+count = 2                # bags the sub carries
 drag_linear = 30.0       # N per m/s
 drag_square = 30.0       # N per (m/s)²
 
 [crane]
-reach = 5.0              # m: the crane takes the relic at this depth
-safe_rate = 1.0          # m/s: a relic that arrives faster is knocked
+cable = 25.0             # m: how deep the hook hangs; the bags bring the relic to it
+hook_reach = 4.0         # m: how near the hook the relic must be to hook it
+winch = 0.6              # m/s: how fast the crane hauls a hooked relic up
+aboard = 5.0             # m: a hooked relic this shallow is swung aboard
+safe_rate = 1.0          # m/s: a relic that comes aboard faster is knocked
+
+[airlift]
+reach = 3.0              # m from the sub's middle to the silt it clears
+ramp = 1.5               # suction gained a second while Z is held; full at 1
+clear = 1.5              # cells of silt a second at full suction
+gentle = 0.5             # suction above which silt next to the relic is cleared roughly
+harm = 30.0              # condition lost a second at full suction next to the relic
+near = 1.5               # m: silt this near the relic is next to it
+air = 10.0               # litres a second from the tank at full suction
 
 [dive]
-tank = 3600.0            # surface litres of air; the lift bag fills from it too
+tank = 4200.0            # surface litres of air; the lift bag fills from it too
 breathe = 5.0            # litres a second, always
 motor = 3.0              # litres a second more while the sub thrusts
 low_air = 0.25           # the share of the tank under which the air reads low

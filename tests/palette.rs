@@ -27,7 +27,9 @@ fn the_palette_has_a_ramp_for_each_material() {
         .collect();
     assert_eq!(
         names,
-        ["water", "rock", "silt", "hull", "stone", "rust", "bag", "kelp"]
+        [
+            "water", "rock", "silt", "hull", "stone", "rust", "bag", "kelp"
+        ]
     );
 }
 
@@ -63,6 +65,9 @@ fn every_color_the_code_draws_with_is_the_palette_s() {
     for (name, color) in reclaimer::colors::ALL {
         let swatch = (palette.swatches().iter()).find(|swatch| swatch.name == name);
         let swatch = swatch.unwrap_or_else(|| panic!("the palette has no color `{name}`"));
-        assert_eq!(swatch.color, color, "`{name}` in src/colors.rs is not the palette's");
+        assert_eq!(
+            swatch.color, color,
+            "`{name}` in src/colors.rs is not the palette's"
+        );
     }
 }

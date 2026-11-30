@@ -158,22 +158,23 @@ impl World {
         let frames = self.tick;
         let surfaced = ending == Ending::Surfaced;
         let mut lines = Vec::new();
-        let worth = self.tuning.relic.value as f32;
+        let worth = self.relic_kind().value as f32;
+        let name = self.relic.kind.to_uppercase();
         lines.push(match self.relic.fate {
             Some(Fate::Recovered { condition, .. }) => Line {
-                name: "RELIC".into(),
+                name: name.clone(),
                 detail: format!("{condition:.0}%"),
                 value: (worth * condition / 100.0).round() as u32,
                 kept: true,
             },
             Some(Fate::Destroyed { .. }) => Line {
-                name: "RELIC".into(),
+                name: name.clone(),
                 detail: "BROKEN".into(),
                 value: 0,
                 kept: false,
             },
             None => Line {
-                name: "RELIC".into(),
+                name: name.clone(),
                 detail: "LEFT".into(),
                 value: 0,
                 kept: false,

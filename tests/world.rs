@@ -8,7 +8,7 @@ use std::path::Path;
 use common::{hud_text, play, tuning};
 use engine::assets::check_folder;
 use engine::prelude::*;
-use reclaimer::{PX_PER_M, Tuning, World, depth_of, scenarios};
+use reclaimer::{PX_PER_M, World, depth_of, scenarios};
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -20,10 +20,16 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 
 #[test]
 fn the_room_is_sixty_meters_deep_with_the_relic_on_the_seabed() {
-    let world = World::new(1, Tuning::default());
-    let relic = world.physics.body(world.relic.id).expect("the relic's body");
+    let world = World::new(1, tuning("dive"));
+    let relic = world
+        .physics
+        .body(world.relic.id)
+        .expect("the relic's body");
     let depth = depth_of(relic.pos.y);
-    assert!((58.0..=60.0).contains(&depth), "the relic is {depth} m deep");
+    assert!(
+        (58.0..=60.0).contains(&depth),
+        "the relic is {depth} m deep"
+    );
     let room_h = (world.map.height() * world.map.cell_size().1) as f32;
     let floor = world.map.cell_at(vec2(relic.pos.x, relic.pos.y + 10.0));
     assert!(floor.is_some_and(|cell| world.map.is_solid(cell)));
@@ -32,32 +38,49 @@ fn the_room_is_sixty_meters_deep_with_the_relic_on_the_seabed() {
 
 #[test]
 fn an_overhang_lies_between_the_relic_and_the_surface() {
-    let world = World::new(1, Tuning::default());
-    let relic = world.physics.body(world.relic.id).expect("the relic's body");
+    let world = World::new(1, tuning("dive"));
+    let relic = world
+        .physics
+        .body(world.relic.id)
+        .expect("the relic's body");
     let mut rock_above = false;
     let mut y = relic.pos.y - 10.0;
     while depth_of(y) > 0.0 {
-        let cell = world.map.cell_at(vec2(relic.pos.x, y)).expect("a cell of the room");
+        let cell = world
+            .map
+            .cell_at(vec2(relic.pos.x, y))
+            .expect("a cell of the room");
         rock_above |= world.map.is_solid(cell);
         y -= 4.0;
     }
-    assert!(rock_above, "nothing is above the relic at x {}", relic.pos.x);
+    assert!(
+        rock_above,
+        "nothing is above the relic at x {}",
+        relic.pos.x
+    );
 }
 
 #[test]
 fn the_first_frame_draws_the_room_the_sub_and_the_relic() {
-    let world = World::new(1, Tuning::default());
+    let world = World::new(1, tuning("dive"));
     let mut list = DrawList::new();
     world.draw(&mut list);
     for kind in ["room", "sub", "relic", "hud"] {
-        assert!(list.tagged(kind).count() >= 1, "nothing tagged `{kind}` is drawn");
+        assert!(
+            list.tagged(kind).count() >= 1,
+            "nothing tagged `{kind}` is drawn"
+        );
     }
-    assert_eq!(list.tagged("bag").count(), 0, "a bag is drawn before it is rigged");
+    assert_eq!(
+        list.tagged("bag").count(),
+        0,
+        "a bag is drawn before it is rigged"
+    );
 }
 
 #[test]
 fn the_hud_reads_the_dials_and_the_load() {
-    let world = World::new(1, Tuning::default());
+    let world = World::new(1, tuning("dive"));
     let text = hud_text(&world);
     let line = |start: &str| {
         (text.iter().find(|line| line.starts_with(start)))
@@ -72,17 +95,34 @@ fn the_hud_reads_the_dials_and_the_load() {
     assert_eq!(line("LIFT"), "LIFT   0/120 kg");
     assert_eq!(line("RATE"), "RATE  +0.0 m/s");
     assert_eq!(line("COND"), "COND 100 %");
+    assert_eq!(line("SUCK"), "SUCK    0 %");
+    assert_eq!(line("BAGS"), "BAGS 0/2");
+    assert!(
+        !text.iter().any(|line| line.starts_with("TILT")),
+        "a tablet has no tilt line"
+    );
+
+    // A column, which has to be kept level, reads its tilt.
+    let column = World::new(1, common::with_relic("dive", "column"));
+    assert!(hud_text(&column).contains(&"TILT   0 DEG".to_string()));
 }
 
 #[test]
 fn the_readout_follows_the_bodies() {
     let (world, _) = play(tuning("shaft"), "a wait:5 a:300");
     let readout = world.readout();
-    let relic = world.physics.body(world.relic.id).expect("the relic's body");
+    let relic = world
+        .physics
+        .body(world.relic.id)
+        .expect("the relic's body");
     assert_eq!(readout.load_depth, Some(depth_of(relic.pos.y)));
     assert_eq!(readout.ascent_rate, -relic.vel.y / PX_PER_M);
     assert_eq!(readout.lift, world.lift());
-    assert!(readout.lift > 60.0, "five seconds of air lift {}", readout.lift);
+    assert!(
+        readout.lift > 60.0,
+        "five seconds of air lift {}",
+        readout.lift
+    );
 }
 
 #[test]

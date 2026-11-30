@@ -19,9 +19,12 @@ pub const RUST_LIGHT: Color = Color::hex(0xe07a52);
 pub const BAG: Color = Color::hex(0xe0527a);
 pub const BAG_LIGHT: Color = Color::hex(0xff9eb0);
 pub const STONE: Color = Color::hex(0xc4b5ad);
+pub const SILT_DARK: Color = Color::hex(0x6b5a52);
+pub const SILT: Color = Color::hex(0xa18b6c);
+pub const SILT_LIGHT: Color = Color::hex(0xd6c394);
 
 /// Every color above, with its name in the palette.
-pub const ALL: [(&str, Color); 16] = [
+pub const ALL: [(&str, Color); 19] = [
     ("ink", INK),
     ("foam", FOAM),
     ("water_3", WATER_3),
@@ -38,4 +41,7 @@ pub const ALL: [(&str, Color); 16] = [
     ("bag", BAG),
     ("bag_light", BAG_LIGHT),
     ("stone", STONE),
+    ("silt_dark", SILT_DARK),
+    ("silt", SILT),
+    ("silt_light", SILT_LIGHT),
 ];

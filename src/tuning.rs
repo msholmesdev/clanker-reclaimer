@@ -18,6 +18,7 @@ pub struct Tuning {
     pub relic: RelicTuning,
     pub bag: BagTuning,
     pub crane: CraneTuning,
+    pub airlift: AirliftTuning,
     pub dive: DiveTuning,
     pub salvage: SalvageTuning,
 }
@@ -51,20 +52,39 @@ pub struct SubTuning {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelicTuning {
-    /// Kilograms: what a force has to get moving.
-    pub mass: f32,
-    /// Kilograms: its weight in the water, which the lift has to carry.
-    pub wet_weight: f32,
+    /// The relic the dive holds: one of `kinds` by name, or `seed` for the one
+    /// the seed picks.
+    pub kind: String,
     /// Newtons per meter a second.
     pub drag_linear: f32,
     /// Newtons per meter a second, squared.
     pub drag_square: f32,
+    /// The share of its spin the water takes each second.
+    pub spin_drag: f32,
+    /// Points of condition lost per meter a second above its `fragile_above`.
+    pub loss_per_mps: f32,
+    /// Points of condition lost a second while it is tilted past its `max_tilt`.
+    pub tilt_loss: f32,
+    pub kinds: Vec<RelicKind>,
+}
+
+/// A kind of relic. Its shape and attach points are its `relic::FORMS` entry.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelicKind {
+    /// Its form and sprite, and its name on the payoff.
+    pub name: String,
+    /// Kilograms: what a force has to get moving.
+    pub mass: f32,
+    /// Kilograms: its weight in the water, which the lift has to carry.
+    pub wet_weight: f32,
     /// Meters a second: a knock that changes its speed by more harms it.
     pub fragile_above: f32,
-    /// Points of condition lost per meter a second above `fragile_above`.
-    pub loss_per_mps: f32,
     /// What it earns whole; less by its condition.
     pub value: u32,
+    /// Radians: tilted further, it strains. None for a relic at ease at any angle.
+    #[serde(default)]
+    pub max_tilt: Option<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -80,8 +100,10 @@ pub struct BagTuning {
     pub fill_rate: f32,
     /// Litres a second at the bag's depth, while `b` is held.
     pub vent_rate: f32,
-    /// Meters, from the relic's middle to the bag's.
+    /// Meters, from the attach point to the bag's middle.
     pub rope: f32,
+    /// How many bags the sub carries: one an attach point at most.
+    pub count: u32,
     /// Newtons per meter a second.
     pub drag_linear: f32,
     /// Newtons per meter a second, squared.
@@ -91,10 +113,36 @@ pub struct BagTuning {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CraneTuning {
-    /// Meters: the crane takes the relic when it is this shallow.
-    pub reach: f32,
-    /// Meters a second: a relic that arrives faster is knocked by the rest.
+    /// Meters: how deep the crane's hook hangs. A relic has to be brought to it.
+    pub cable: f32,
+    /// Meters: how near the hook the relic's middle has to be to be hooked.
+    pub hook_reach: f32,
+    /// Meters a second the crane winches a hooked relic up.
+    pub winch: f32,
+    /// Meters: a hooked relic this shallow is swung aboard.
+    pub aboard: f32,
+    /// Meters a second: a relic that comes aboard faster is knocked.
     pub safe_rate: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AirliftTuning {
+    /// Meters from the sub's middle to the silt it clears.
+    pub reach: f32,
+    /// The suction gained each second `a` is held, from none to full at 1.
+    pub ramp: f32,
+    /// Cells of silt cleared a second at full suction.
+    pub clear: f32,
+    /// The suction above which clearing next to the relic harms it.
+    pub gentle: f32,
+    /// Points of condition a second at full suction next to the relic; less
+    /// nearer `gentle`.
+    pub harm: f32,
+    /// Meters: silt this near the relic is next to it.
+    pub near: f32,
+    /// Litres a second from the tank at full suction.
+    pub air: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -147,4 +195,3 @@ impl Default for Tuning {
         }
     }
 }
-

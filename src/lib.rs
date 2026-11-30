@@ -1,15 +1,19 @@
-//! Reclaimer, at M2 of `docs/design.md`: the dive loop. One room 60 m deep, a
-//! sub with air, a hull rating and a hold, one relic under an overhang with a
-//! lift bag to get it to the crane, small salvage on the ledges, and a barge to
-//! surface at, where the dive is paid for.
+//! Reclaimer, at M3 of `docs/design.md`: excavation and rigging depth. One room
+//! 60 m deep, a sub with air, a hull rating and a hold, one relic of three
+//! kinds buried in silt under an overhang, an airlift to dig it out, lift bags
+//! rigged to its attach points to raise it to the crane's hook, small salvage
+//! on the ledges, and a barge to surface at, where the dive is paid for.
 //!
-//! The sub, the relic and the bag are rigid bodies in `physics`, whose gravity is
-//! zero: every force, weight, lift, thrust and drag, is the game's, added to a
-//! body's velocity before each physics step. The modules, one a system:
+//! The sub, the relic and the bags are rigid bodies in `physics`, whose gravity
+//! is zero: every force, weight, lift, thrust and drag, is the game's, added to
+//! a body's velocity before each physics step. The modules, one a system:
 //!
 //! - `lift`: the pressure model, plain functions.
 //! - `sub`: the sub and how input drives it.
-//! - `load`: the relic, the bag, the rope between them, knocks and recovery.
+//! - `relic`: the relic's kinds and forms, knocks, tilt and its fate.
+//! - `load`: the bags, the ropes, and what the sub's buttons work on.
+//! - `crane`: the hook, the winch, and the relic swung aboard.
+//! - `airlift`: the silt and the airlift that clears it.
 //! - `salvage`: the small salvage and the sub's hold.
 //! - `dive`: air, the hull, docking, the end of a dive and its payoff.
 //! - `view`: the frame: the world and its lights.
@@ -25,19 +29,25 @@ use engine::prelude::*;
 use physics::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub mod airlift;
 pub mod colors;
+pub mod crane;
 pub mod dive;
 pub mod hud;
 pub mod lift;
 pub mod load;
+pub mod relic;
 pub mod salvage;
 pub mod scenarios;
 pub mod sub;
 pub mod tuning;
 pub mod view;
 
+pub use airlift::{Airlift, Silt};
+pub use crane::Crane;
 pub use dive::{Career, Dive, Ending, Payoff};
-pub use load::{Bag, Relic};
+pub use load::{Bag, Work};
+pub use relic::Relic;
 pub use salvage::Salvage;
 pub use sub::Sub;
 pub use tuning::*;
@@ -60,8 +70,14 @@ pub fn depth_of(y: f32) -> f32 {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    /// The sub rigged the bag to the relic.
-    Rigged,
+    /// The sub rigged a bag to the relic's attach point.
+    Rigged { point: usize },
+    /// The airlift cleared a cell of silt.
+    Cleared,
+    /// A bag broke the surface, tipped and lost its air.
+    Broached,
+    /// The sub hooked the crane to the relic, and took its bags back.
+    Hooked,
     /// The relic was knocked: its speed changed by `speed` meters a second in a
     /// step, or it met the crane that much too fast, and lost `loss` points.
     Knocked { speed: f32, loss: f32 },
@@ -94,7 +110,7 @@ pub struct Readout {
     pub sub_depth: f32,
     /// Meters, while the relic is in the water.
     pub load_depth: Option<f32>,
-    /// Kilograms the bag lifts now. Zero with no bag.
+    /// Kilograms the bags lift now. Zero with none.
     pub lift: f32,
     /// Kilograms the relic weighs in the water.
     pub weight: f32,
@@ -102,6 +118,13 @@ pub struct Readout {
     pub ascent_rate: f32,
     /// Points of 100.
     pub condition: f32,
+    /// Radians from level, for a relic that has to be kept level.
+    pub tilt: Option<f32>,
+    /// Bags rigged, and the bags the sub carries.
+    pub bags: u32,
+    pub bag_slots: u32,
+    /// The airlift's suction, from 0 to 1.
+    pub suction: f32,
     /// The shares of the tank and the hull left, from 0 to 1.
     pub air: f32,
     pub hull: f32,
@@ -124,8 +147,13 @@ pub struct World {
     pub ids: Ids,
     pub sub: Sub,
     pub relic: Relic,
-    /// The lift bag, once rigged.
-    pub bag: Option<Bag>,
+    /// The lift bags rigged to it.
+    pub bags: Vec<Bag>,
+    /// The crane's hook and cable.
+    pub crane: Crane,
+    /// The silt still in the water.
+    pub silt: Vec<Silt>,
+    pub airlift: Airlift,
     /// The small salvage still in the water.
     pub salvage: Vec<Salvage>,
     /// Air, hull and the hold.
@@ -149,9 +177,14 @@ impl World {
             sub_depth,
             load_depth: relic.map(|body| depth_of(body.pos.y)),
             lift: self.lift(),
-            weight: self.tuning.relic.wet_weight,
+            weight: self.relic_kind().wet_weight,
             ascent_rate: relic.map_or(0.0, |body| -body.vel.y / PX_PER_M),
             condition: self.relic.condition,
+            tilt: (self.relic_kind().max_tilt)
+                .and_then(|_| relic.map(|body| relic::tilt(body.angle))),
+            bags: self.bags.len() as u32,
+            bag_slots: self.tuning.bag.count,
+            suction: self.airlift.suction,
             air: self.dive.air / self.tuning.dive.tank,
             hull: self.dive.hull / 100.0,
             cargo: self.dive.cargo.len() as u32,
@@ -204,7 +237,9 @@ impl Game for World {
         self.bursts.retain(|burst| !burst.finished(self.tick));
 
         self.drive_sub(input);
-        let aimed = self.work_load(input, &pressed, events);
+        let work = self.work();
+        self.use_airlift(input, work, events);
+        let aimed = self.work_load(input, &pressed, work, events);
         self.physics.step();
         self.settle_load(aimed, events);
         self.collect(events);
@@ -241,19 +276,75 @@ impl Game for World {
                 self.relic.condition
             ));
         }
-        if let Some(bag) = &self.bag {
-            if bag.air < 0.0 {
-                return Err(format!("the bag holds {} litres of air", bag.air));
+        if let Some(kind) = relic::form(&self.relic.kind) {
+            let named = (self.tuning.relic.kinds.iter()).any(|tuned| tuned.name == kind.name);
+            if !named {
+                return Err(format!(
+                    "the relic is a `{}`, which [relic] kinds lacks",
+                    kind.name
+                ));
             }
-            let rope = self.tuning.bag.rope * PX_PER_M;
-            let stretch = self.rope_length().unwrap_or(0.0) - rope;
+        } else {
+            return Err(format!(
+                "the relic is a `{}`, which has no form; the forms are {:?}",
+                self.relic.kind,
+                relic::FORMS.map(|form| form.name)
+            ));
+        }
+        if self.bags.len() as u32 > self.tuning.bag.count {
+            return Err(format!(
+                "{} bags are rigged and the sub carries {}",
+                self.bags.len(),
+                self.tuning.bag.count
+            ));
+        }
+        let points = self.relic_form().points.len();
+        let rope = self.tuning.bag.rope * PX_PER_M;
+        for (index, bag) in self.bags.iter().enumerate() {
+            if bag.air < 0.0 {
+                return Err(format!("bag {} holds {} litres of air", bag.id, bag.air));
+            }
+            if bag.point >= points
+                || self.bags[..index]
+                    .iter()
+                    .any(|other| other.point == bag.point)
+            {
+                return Err(format!(
+                    "bag {} is rigged to point {} of {points}",
+                    bag.id, bag.point
+                ));
+            }
+            if self.physics.body(bag.id).is_none() {
+                return Err(format!("bag {} has no body", bag.id));
+            }
+            let stretch = self.rope_length(bag).unwrap_or(0.0) - rope;
             if stretch > rope {
                 return Err(format!(
-                    "the rope of {rope:.1} pixels is stretched by {stretch:.1}"
+                    "the rope of {rope:.1} pixels to bag {} is stretched by {stretch:.1}",
+                    bag.id
                 ));
             }
         }
-        let unknown = self.salvage.iter().find(|piece| salvage::sprite(&piece.kind).is_none());
+        if self.crane.hooked && (self.relic.fate.is_some() || !self.bags.is_empty()) {
+            return Err(format!(
+                "the crane is hooked with the relic's fate {:?} and {} bags",
+                self.relic.fate,
+                self.bags.len()
+            ));
+        }
+        if let Some(silt) = (self.silt.iter()).find(|silt| self.physics.body(silt.id).is_none()) {
+            return Err(format!("silt {} has no body", silt.id));
+        }
+        if let Some(silt) = (self.silt.iter()).find(|silt| !(0.0..=1.0).contains(&silt.left)) {
+            return Err(format!("silt {} has {} of it left", silt.id, silt.left));
+        }
+        if !(0.0..=1.0).contains(&self.airlift.suction) {
+            return Err(format!("the airlift's suction is {}", self.airlift.suction));
+        }
+        let unknown = self
+            .salvage
+            .iter()
+            .find(|piece| salvage::sprite(&piece.kind).is_none());
         if let Some(piece) = unknown {
             return Err(format!(
                 "salvage {} is a `{}`, which has no sprite; the kinds are {:?}",
@@ -301,7 +392,13 @@ impl Game for World {
         };
         let surfaced =
             (self.payoff.as_ref()).is_some_and(|payoff| payoff.ending == Ending::Surfaced);
-        goals.reach("rigged", self.bag.is_some() || recovered.is_some());
+        let dug = (0..self.relic_form().points.len()).any(|index| !self.covered(index));
+        goals.reach("dug", dug || recovered.is_some());
+        goals.reach(
+            "rigged",
+            !self.bags.is_empty() || self.crane.hooked || recovered.is_some(),
+        );
+        goals.reach("hooked", self.crane.hooked || recovered.is_some());
         goals.reach("recovered", recovered.is_some());
         goals.reach("recovered_whole", recovered.is_some_and(|c| c >= 100.0));
         goals.reach("collected", !self.dive.cargo.is_empty());

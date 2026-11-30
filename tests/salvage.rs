@@ -10,7 +10,7 @@ use reclaimer::{Event, Tuning, World};
 
 #[test]
 fn a_dive_lays_its_count_of_salvage_on_the_map_s_places() {
-    let tuning = Tuning::default();
+    let tuning = tuning("dive");
     let world = World::new(1, tuning.clone());
     assert_eq!(world.salvage.len(), tuning.salvage.count as usize);
     let places: Vec<Vec2> = (world.map.spawns_of("salvage"))
@@ -19,15 +19,33 @@ fn a_dive_lays_its_count_of_salvage_on_the_map_s_places() {
             vec2(rect.center().x, rect.bottom())
         })
         .collect();
-    assert!(places.len() > world.salvage.len(), "every place is always filled");
+    assert!(
+        places.len() > world.salvage.len(),
+        "every place is always filled"
+    );
     for piece in &world.salvage {
-        assert!(places.contains(&piece.pos), "salvage {} is at {:?}", piece.id, piece.pos);
+        assert!(
+            places.contains(&piece.pos),
+            "salvage {} is at {:?}",
+            piece.id,
+            piece.pos
+        );
         assert!(SPRITES.contains(&piece.kind.as_str()));
-        let floor = world.map.cell_at(piece.pos + vec2(0.0, 1.0)).expect("a cell");
-        assert!(world.map.is_solid(floor), "salvage {} lies on water", piece.id);
+        let floor = world
+            .map
+            .cell_at(piece.pos + vec2(0.0, 1.0))
+            .expect("a cell");
+        assert!(
+            world.map.is_solid(floor),
+            "salvage {} lies on water",
+            piece.id
+        );
     }
     for (i, a) in world.salvage.iter().enumerate() {
-        assert!(world.salvage[i + 1..].iter().all(|b| b.pos != a.pos), "two on one place");
+        assert!(
+            world.salvage[i + 1..].iter().all(|b| b.pos != a.pos),
+            "two on one place"
+        );
     }
 
     // The same seed lays the same; the seeds differ in what they lay.
@@ -38,21 +56,23 @@ fn a_dive_lays_its_count_of_salvage_on_the_map_s_places() {
 
 #[test]
 fn salvage_is_worth_more_the_deeper_it_lies() {
-    let tuning = Tuning::default().salvage;
-    let deep = tuning.deep_bonus;
-    assert_eq!(worth(30, 0.0, &tuning), 30);
-    assert_eq!(worth(30, deep, &tuning), 60);
-    assert_eq!(worth(30, 2.0 * deep, &tuning), 90);
-    let world = World::new(1, Tuning::default());
+    let salvage = Tuning::default().salvage;
+    let deep = salvage.deep_bonus;
+    assert_eq!(worth(30, 0.0, &salvage), 30);
+    assert_eq!(worth(30, deep, &salvage), 60);
+    assert_eq!(worth(30, 2.0 * deep, &salvage), 90);
+    let world = World::new(1, tuning("dive"));
     for piece in &world.salvage {
-        let kind = (tuning.kinds.iter()).find(|kind| kind.name == piece.kind).expect("its kind");
-        assert_eq!(piece.value, worth(kind.value, piece.depth(), &tuning));
+        let kind = (salvage.kinds.iter())
+            .find(|kind| kind.name == piece.kind)
+            .expect("its kind");
+        assert_eq!(piece.value, worth(kind.value, piece.depth(), &salvage));
     }
 }
 
 #[test]
 fn the_sub_takes_salvage_it_touches_into_its_hold() {
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, tuning("dive"));
     salvage_on_sub(&mut world, 1);
     let piece = world.salvage[1].clone();
     let count = world.salvage.len();
@@ -60,7 +80,10 @@ fn the_sub_takes_salvage_it_touches_into_its_hold() {
     assert_eq!(world.salvage.len(), count - 1);
     assert!(world.salvage.iter().all(|left| left.id != piece.id));
     let find = &world.dive.cargo[0];
-    assert_eq!((find.kind.as_str(), find.value), (piece.kind.as_str(), piece.value));
+    assert_eq!(
+        (find.kind.as_str(), find.value),
+        (piece.kind.as_str(), piece.value)
+    );
     let collected = Event::Collected {
         kind: piece.kind,
         value: piece.value,
@@ -71,7 +94,7 @@ fn the_sub_takes_salvage_it_touches_into_its_hold() {
 
 #[test]
 fn salvage_out_of_touch_stays() {
-    let world = World::new(1, Tuning::default());
+    let world = World::new(1, tuning("dive"));
     assert!(world.touching().is_none());
     let mut world = world;
     let events = drive(&mut world, "wait:60");
@@ -95,7 +118,7 @@ fn a_full_hold_leaves_the_salvage_where_it_lies() {
 
 #[test]
 fn every_piece_is_drawn_and_named() {
-    let world = World::new(1, Tuning::default());
+    let world = World::new(1, tuning("dive"));
     let mut list = DrawList::new();
     world.draw(&mut list);
     assert_eq!(list.tagged("salvage").count(), world.salvage.len());

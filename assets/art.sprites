@@ -1,4 +1,4 @@
-# The art: the rock of the room, the sub, the relic and the small salvage. Every
+# The art: the rock of the room, the sub, the relics, silt and the small salvage. Every
 # sprite is filled flat in its ramps' middle keys and lit from the top left.
 
 # The rock, from the side: five pieces in frame order (fill, outer, across, down,
@@ -70,9 +70,11 @@ q..hhhhhhh7777hh
 ....QQ.....QQ...
 ...QQQQQQQQQQQ..
 
-# The relic: a carved stone tablet, 22 by 12 with its outline, which is its
-# body's box. It turns with its body, so its origin is its middle.
-sprite relic
+# The relics, each its kind's name in src/relic.rs, and its body's box with its
+# outline. Each turns with its body, so its origin is its middle.
+#
+# A carved stone tablet, 22 by 12.
+sprite tablet
 origin 10 5
 rotsprite 32
 shade topleft
@@ -87,6 +89,68 @@ mmmmmmMmmmmmmMmmmmmm
 mmMmmmmMMMMMMmmmmMmm
 mmMMMmmmmmmmmmmMMMmm
 mmmmmmmmmmmmmmmmmmmm
+
+
+# A fluted column, 44 by 8, lying on its side: a band at each end.
+sprite column
+origin 21 3
+rotsprite 32
+shade topleft
+outline ramp k
+mMmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmMm
+mMmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMm
+mMmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMm
+mMmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMm
+mMmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMmmmmmMm
+mMmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmMm
+
+# A glazed vase, 10 by 14, banded in the hull's warm color.
+sprite vase
+origin 4 6
+rotsprite 32
+shade topleft
+outline ramp k
+..mmmm..
+...mm...
+..mmmm..
+.mmmmmm.
+mmHHHHmm
+mmmmmmmm
+mmmmmmmm
+mmHHHHmm
+.mmmmmm.
+..mmmm..
+..mmmm..
+.mmmmmm.
+
+# Silt, a cell of 8 that the airlift clears: dense, loose, then thin.
+sprite silt
+sTssssTs
+ssssssss
+sssSssss
+ssssssSs
+sSssssss
+sssssSss
+ssSsssss
+SsssssSs
+
+.Ts..sT.
+ssss.sss
+s.sSss.s
+ssss.sSs
+.Sssssss
+ss.ssS.s
+ssSs.sss
+SsssssSs
+
+........
+..s.....
+.....s..
+.s...T..
+...s...s
+.s..S...
+ss.s.s.s
+SssssSsS
 
 # Small salvage, which the sub takes by touch. Each lies with its origin on the
 # floor under its middle, and glints in its second frame.

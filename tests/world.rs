@@ -1,11 +1,14 @@
-//! The game: its assets folder is its asset list, and the world clears the
-//! canvas with the tuning's color on every frame.
+//! The game as a whole: its assets folder is its asset list, its first frame
+//! shows the room and the readouts M1 asks for, and a run is the same every time.
+
+mod common;
 
 use std::path::Path;
 
+use common::{hud_text, play, tuning};
 use engine::assets::check_folder;
 use engine::prelude::*;
-use reclaimer::{Tuning, World};
+use reclaimer::{PX_PER_M, Tuning, World, depth_of, scenarios};
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -16,24 +19,89 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 }
 
 #[test]
-fn the_world_clears_the_canvas_with_the_tuning_s_color() {
-    let tuning = Tuning::default();
-    let bg = tuning.bg_color;
-    let script = Script::parse_inline("right:30 a:30").expect("a valid inline script");
-    let run = Run::<World>::new(1, tuning, script);
-    let mut runner = run.runner();
-    runner.run_to(run.end());
-    let world = runner.into_state();
+fn the_room_is_sixty_meters_deep_with_the_relic_on_the_seabed() {
+    let world = World::new(1, Tuning::default());
+    let relic = world.physics.body(world.relic.id).expect("the relic's body");
+    let depth = depth_of(relic.pos.y);
+    assert!((58.0..=60.0).contains(&depth), "the relic is {depth} m deep");
+    let room_h = (world.map.height() * world.map.cell_size().1) as f32;
+    let floor = world.map.cell_at(vec2(relic.pos.x, relic.pos.y + 10.0));
+    assert!(floor.is_some_and(|cell| world.map.is_solid(cell)));
+    assert!(depth_of(room_h) > 60.0);
+}
 
+#[test]
+fn an_overhang_lies_between_the_relic_and_the_surface() {
+    let world = World::new(1, Tuning::default());
+    let relic = world.physics.body(world.relic.id).expect("the relic's body");
+    let mut rock_above = false;
+    let mut y = relic.pos.y - 10.0;
+    while depth_of(y) > 0.0 {
+        let cell = world.map.cell_at(vec2(relic.pos.x, y)).expect("a cell of the room");
+        rock_above |= world.map.is_solid(cell);
+        y -= 4.0;
+    }
+    assert!(rock_above, "nothing is above the relic at x {}", relic.pos.x);
+}
+
+#[test]
+fn the_first_frame_draws_the_room_the_sub_and_the_relic() {
+    let world = World::new(1, Tuning::default());
     let mut list = DrawList::new();
     world.draw(&mut list);
-    let ops: Vec<&Op> = list.commands().iter().map(|command| &command.op).collect();
-    assert_eq!(ops, [&Op::Clear { color: bg }]);
+    for kind in ["room", "sub", "relic", "hud"] {
+        assert!(list.tagged(kind).count() >= 1, "nothing tagged `{kind}` is drawn");
+    }
+    assert_eq!(list.tagged("bag").count(), 0, "a bag is drawn before it is rigged");
+}
 
-    let frame = render(&world, Overlay::Off);
-    for y in 0..CANVAS_H {
-        for x in 0..CANVAS_W {
-            assert_eq!(frame.pixel(x, y), bg, "pixel {x},{y}");
+#[test]
+fn the_hud_reads_depth_lift_against_weight_and_ascent_rate() {
+    let world = World::new(1, Tuning::default());
+    let text = hud_text(&world);
+    let line = |start: &str| {
+        (text.iter().find(|line| line.starts_with(start)))
+            .unwrap_or_else(|| panic!("no HUD line starts with `{start}`: {text:?}"))
+            .clone()
+    };
+    assert_eq!(line("SUB"), "SUB    3.3 m");
+    assert_eq!(line("LOAD"), "LOAD  59.0 m");
+    assert_eq!(line("LIFT"), "LIFT   0/120 kg");
+    assert_eq!(line("RATE"), "RATE  +0.0 m/s");
+    assert_eq!(line("COND"), "COND 100 %");
+}
+
+#[test]
+fn the_readout_follows_the_bodies() {
+    let (world, _) = play(tuning("shaft"), "a wait:5 a:300");
+    let readout = world.readout();
+    let relic = world.physics.body(world.relic.id).expect("the relic's body");
+    assert_eq!(readout.load_depth, Some(depth_of(relic.pos.y)));
+    assert_eq!(readout.ascent_rate, -relic.vel.y / PX_PER_M);
+    assert_eq!(readout.lift, world.lift());
+    assert!(readout.lift > 60.0, "five seconds of air lift {}", readout.lift);
+}
+
+#[test]
+fn every_start_makes_a_world_that_holds_its_rules() {
+    for start in scenarios::NAMES {
+        let script = Script::parse_inline("wait:120").expect("a valid inline script");
+        let run = Run::<World>::new(1, tuning(start), script);
+        if let Err(failure) = check_per_step(&run) {
+            panic!("start `{start}`: {failure:?}");
         }
+    }
+}
+
+#[test]
+fn a_lift_is_the_same_every_time_and_after_a_restore() {
+    let script = Script::parse_inline("a wait:5 a:500 wait:200 b:30 left:40 wait:60")
+        .expect("a valid inline script");
+    let run = Run::<World>::new(1, tuning("shaft"), script);
+    if let Err(divergence) = check_determinism(&run) {
+        panic!("two runs differ: {divergence:?}");
+    }
+    if let Err(failure) = check_restore(&run) {
+        panic!("a restored run differs: {failure:?}");
     }
 }

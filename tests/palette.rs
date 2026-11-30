@@ -56,3 +56,13 @@ fn the_water_ramp_has_a_shade_for_every_depth() {
         .expect("a ramp named water");
     assert_eq!(water.keys, ['1', '2', '3', '4', '5', '6', '7']);
 }
+
+#[test]
+fn every_color_the_code_draws_with_is_the_palette_s() {
+    let palette = assets().palette();
+    for (name, color) in reclaimer::colors::ALL {
+        let swatch = (palette.swatches().iter()).find(|swatch| swatch.name == name);
+        let swatch = swatch.unwrap_or_else(|| panic!("the palette has no color `{name}`"));
+        assert_eq!(swatch.color, color, "`{name}` in src/colors.rs is not the palette's");
+    }
+}

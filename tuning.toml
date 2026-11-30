@@ -1,1 +1,37 @@
-bg_color = "#202838"
+# Where the game starts: "dive", the game itself, or a scenario of
+# src/scenarios.rs, "shaft" or "drop".
+start = "dive"
+
+[water]
+gravity = 9.8            # m/s²
+ambient_deep = "#5a6ea0" # the light that reaches 60 m; white at the surface
+
+[sub]
+mass = 500.0             # kg
+thrust = 6.0             # m/s²; its top speed is thrust / drag
+drag = 1.2               # a second
+reach = 6.0              # m: how near the sub works the bag, or rigs the relic
+lamp_radius = 80.0       # pixels
+lamp_half_angle = 0.45   # radians
+
+[relic]
+mass = 300.0             # kg, what the lift has to get moving
+wet_weight = 120.0       # kg, what the lift has to carry
+drag_linear = 80.0       # N per m/s
+drag_square = 80.0       # N per (m/s)²
+fragile_above = 1.0      # m/s: a knock that changes its speed by more harms it
+loss_per_mps = 25.0      # condition lost per m/s above that, in points of 100
+
+[bag]
+mass = 20.0              # kg
+base_lift = 2.0          # kg: the empty bag floats, so its rope stays up
+v_max = 200.0            # litres: air beyond it spills
+fill_rate = 15.0         # litres a second, at the bag's depth
+vent_rate = 20.0         # litres a second, at the bag's depth
+rope = 3.4               # m, from the relic's middle to the bag's
+drag_linear = 30.0       # N per m/s
+drag_square = 30.0       # N per (m/s)²
+
+[crane]
+reach = 5.0              # m: the crane takes the relic at this depth
+safe_rate = 1.0          # m/s: a relic that arrives faster is knocked

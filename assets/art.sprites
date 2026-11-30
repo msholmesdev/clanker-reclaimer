@@ -1,0 +1,89 @@
+# The M1 art: the rock of the room, the sub and the relic. Every sprite is filled
+# flat in its ramps' middle keys and lit from the top left.
+
+# The rock, from the side: five pieces in frame order (fill, outer, across, down,
+# inner). An edge toward the light is a shade lighter, one turned away a shade
+# darker.
+sprite rock
+rrrrrrrr
+rrqqrrrr
+rrrrrrRr
+rrrrrRRr
+rqrrrrrr
+rrrrrrrr
+rrRRrrqr
+rrrrrrrr
+
+.QQQQQQ.
+qQrrrrrR
+qrrqrrrR
+qrrrrRrR
+qrrrrrrR
+qrRrrrrR
+qrrrrrRR
+.RRRRRR.
+
+QQQQQQQQ
+rrrrrrrr
+rrqqrrrr
+rrrrrrRr
+rqrrrRRr
+rrrrrrrr
+rrRrrrrr
+RRRRRRRR
+
+qrrrrrrR
+qrqqrrrR
+qrrrrrRR
+qrrrrrrR
+qrrrRrrR
+qrqrrrrR
+qrrrrrrR
+qrrrrrrR
+
+Qrrrrrrq
+rrqqrrrr
+rrrrrrRr
+rrrrrRRr
+rqrrrrrr
+rrrrrrrr
+rrRRrrqr
+qrrrrrrR
+
+# The sub, facing right: a round pod, its window and lamp at the front, its
+# propeller behind and skids below. Its body is a circle of radius 7 on its
+# origin.
+sprite sub
+origin 9 5
+shade topleft
+outline ramp k
+......hhhhhh....
+....hhhhhhhhhh..
+...hhhhhhh7777h.
+q..hhhhhh77w777h
+qqhhhhhhh7ww777h
+qqhhhhhhh777777h
+q..hhhhhhh7777hh
+...hhhhhhhhhhhYw
+....hhhhhhhhhhh.
+.....hhhhhhhhh..
+....QQ.....QQ...
+...QQQQQQQQQQQ..
+
+# The relic: a carved stone tablet, 22 by 12 with its outline, which is its
+# body's box. It turns with its body, so its origin is its middle.
+sprite relic
+origin 10 5
+rotsprite 32
+shade topleft
+outline ramp k
+mmmmmmmmmmmmmmmmmmmm
+mmMMMmmmmmmmmmmMMMmm
+mmMmmmmMMMMMMmmmmMmm
+mmmmmmMmmmmmmMmmmmmm
+mmmmmmMmmMMmmMmmmmmm
+mmmmmmMmmMMmmMmmmmmm
+mmmmmmMmmmmmmMmmmmmm
+mmMmmmmMMMMMMmmmmMmm
+mmMMMmmmmmmmmmmMMMmm
+mmmmmmmmmmmmmmmmmmmm

@@ -4,14 +4,16 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# A test requires this section to be exactly `engine` and `serde`: game code
-# cannot name another crate.
+# A test requires this section to be `engine`, `serde` and, for the rigid bodies,
+# `physics`: game code cannot name another crate.
 [dependencies]
 engine.workspace = true
+physics.workspace = true
 serde.workspace = true
 
-# Not limited.
+# Not limited. `serde_json` writes the careful lift's script for `sim` to replay.
 [dev-dependencies]
+serde_json = "1"
 
 [lints]
 workspace = true
@@ -26,6 +28,7 @@ members = ["tools"]
 # read-only here.
 [workspace.dependencies]
 engine = { path = "../clanker-engine/crates/engine" }
+physics = { path = "../clanker-engine/crates/physics" }
 sim = { path = "../clanker-engine/crates/sim" }
 play = { path = "../clanker-engine/crates/play" }
 ship = { path = "../clanker-engine/crates/ship" }

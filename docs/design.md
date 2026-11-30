@@ -157,7 +157,7 @@ Keep these in data files, not code, so difficulty can be adjusted without rebuil
 
 ## Open questions
 
-- **Engine and platform:** Clanker Engine, chosen 2026-11-29. Its `physics` crate (rapier, behind the engine's own types) gives the rigid bodies and joints; `cargo ship` gives desktop and browser builds.
+- **Engine and platform:** Clanker Engine, chosen 2026-11-29. Its `physics` crate (rapier, behind the engine's own types) gives the rigid bodies and their collisions; `cargo ship` gives desktop and browser builds. It has no forces, torques or joints yet (found 2026-11-30): M1 adds its forces to velocities and keeps its own rope, which cannot turn the relic. Uneven rigging and swing, M3, need the engine to grow a force at a point, or at least a way to set a body's spin.
 - **Failure penalty:** proposed default is lose the dive's cargo, keep the sub and upgrades. Harsher options change the tone from cozy to tense.
 - **Outposts:** safe once built, or can they come under threat while the player is deep?
 - **Relics:** money, story, or both? Proposed: both, with major relics carrying the story.

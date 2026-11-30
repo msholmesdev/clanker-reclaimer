@@ -1,11 +1,11 @@
-//! The load: rigging, the rope, knocks, the crane, and the checks M1 ends on
+//! The load: rigging, the rope, knocks, the crane, and the checks M1 ended on
 //! that a script can make.
 
 mod common;
 
 use common::{hud_text, play, tuning};
 use engine::prelude::*;
-use reclaimer::{Event, Outcome, PX_PER_M, Tuning, World, depth_of};
+use reclaimer::{Event, Fate, PX_PER_M, Tuning, World, depth_of};
 
 fn relic(world: &World) -> (Vec2, Vec2) {
     let body = world.physics.body(world.relic.id).expect("the relic's body");
@@ -108,8 +108,8 @@ fn an_unvented_lift_from_the_bottom_runs_away_and_harms_the_relic() {
     assert!(high.lift() > low.lift() + 20.0);
 
     let (world, events) = play(tuning, script);
-    let Some(Outcome::Recovered { condition, .. }) = world.outcome else {
-        panic!("the lift did not reach the crane: {:?}", world.outcome);
+    let Some(Fate::Recovered { condition, .. }) = world.relic.fate else {
+        panic!("the lift did not reach the crane: {:?}", world.relic.fate);
     };
     assert!(condition < 100.0, "a runaway lift left the relic whole");
     let arrival = (events.iter()).find_map(|(_, event)| match event {
@@ -128,23 +128,9 @@ fn the_crane_takes_the_relic_and_its_bag_out_of_the_water() {
     let recovered = (events.iter()).filter(|(_, event)| matches!(event, Event::Recovered { .. }));
     assert_eq!(recovered.count(), 1);
     let text = hud_text(&world);
-    assert!(text.contains(&"RELIC RECOVERED".to_string()), "{text:?}");
-    assert!(text.iter().any(|line| line.starts_with("CONDITION")), "{text:?}");
-}
-
-#[test]
-fn start_dives_again_once_the_lift_has_ended() {
-    let (fresh, _) = play(tuning("shaft"), "");
-    let (ended, _) = play(tuning("shaft"), "a wait:5 a:600 wait:3000");
-    assert!(ended.outcome.is_some());
-    let (again, _) = play(tuning("shaft"), "a wait:5 a:600 wait:3000 start");
-    assert_eq!(again.outcome, None);
-    assert_eq!(again.tick, 0);
-    assert_eq!(again.physics, fresh.physics);
-
-    // Before the end, `start` does nothing.
-    let (during, _) = play(tuning("shaft"), "a wait:5 start wait:5");
-    assert!(during.bag.is_some());
+    assert!(text.iter().any(|line| line.starts_with("RELIC ABOARD")), "{text:?}");
+    // The dive goes on: the sub still has to surface.
+    assert!(world.payoff.is_none());
 }
 
 #[test]
@@ -158,7 +144,9 @@ fn a_relic_knocked_to_nothing_is_destroyed() {
     };
     let (world, events) = play(tuning, "wait:600");
     assert_eq!(world.relic.condition, 0.0);
-    assert!(matches!(world.outcome, Some(Outcome::Destroyed { .. })));
+    assert!(matches!(world.relic.fate, Some(Fate::Destroyed { .. })));
+    assert!(world.physics.body(world.relic.id).is_none(), "the broken relic is still a body");
+    assert!(world.bag.is_none());
     assert!(events.iter().any(|(_, event)| matches!(event, Event::Destroyed { .. })));
-    assert!(hud_text(&world).contains(&"RELIC DESTROYED".to_string()));
+    assert!(hud_text(&world).contains(&"RELIC BROKEN".to_string()));
 }

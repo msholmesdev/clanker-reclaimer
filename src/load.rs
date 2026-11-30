@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::lift::{capacity, pressure, volume};
 use crate::sub::SUB_RADIUS;
-use crate::{Event, Outcome, PX_PER_M, SURFACE_Y, World, depth_of};
+use crate::{Event, Fate, PX_PER_M, SURFACE_Y, World, depth_of};
 
 /// The relic's body, a box, in pixels: its sprite with its outline.
 pub const RELIC_W: f32 = 22.0;
@@ -47,6 +47,19 @@ const BUBBLES: Emitter = Emitter {
     fade: true,
 };
 
+/// The pieces of a relic that breaks.
+const SHARDS: Emitter = Emitter {
+    count: 14,
+    life: 70,
+    speed: 30.0,
+    angle: -std::f32::consts::FRAC_PI_2,
+    spread: std::f32::consts::TAU,
+    gravity: 25.0,
+    size: 2.0,
+    color: crate::colors::STONE,
+    fade: true,
+};
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Relic {
     /// Its body in the physics, until the crane takes it.
@@ -57,6 +70,8 @@ pub struct Relic {
     pub cooldown: u32,
     /// The change of its speed in the last physics step, in meters a second.
     pub jolt: f32,
+    /// What became of it, once the crane has it or it broke.
+    pub fate: Option<Fate>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -165,7 +180,7 @@ impl World {
         let in_reach = self.in_reach();
 
         if self.bag.is_none() {
-            let rig = pressed.a && in_reach && self.outcome.is_none();
+            let rig = pressed.a && in_reach && self.relic.fate.is_none();
             if let (true, Some(pos)) = (rig, self.rig_point()) {
                 let id = self.ids.next_id();
                 self.physics.add(id, bag_body(pos, self.tuning.bag.mass));
@@ -186,7 +201,10 @@ impl World {
                 bag.venting = bag.air > 0.0;
                 bag.air = (bag.air - tuning.vent_rate * pressure * DT).max(0.0);
             } else if in_reach && input.a {
-                bag.air += tuning.fill_rate * pressure * DT;
+                // The bag's air comes out of the sub's tank.
+                let taken = (tuning.fill_rate * pressure * DT).min(self.dive.air);
+                self.dive.air -= taken;
+                bag.air += taken;
             }
             let most = capacity(pressure, tuning.v_max);
             bag.spilling = bag.air > most;
@@ -247,7 +265,7 @@ impl World {
         let (pos, vel) = (body.pos, body.vel);
         self.relic.jolt = (vel - aimed).length() / PX_PER_M;
         self.relic.cooldown = self.relic.cooldown.saturating_sub(1);
-        if self.outcome.is_some() {
+        if self.relic.fate.is_some() {
             return;
         }
 
@@ -267,16 +285,24 @@ impl World {
 
         let frames = self.tick;
         if self.relic.condition <= 0.0 {
-            self.outcome = Some(Outcome::Destroyed { frames });
+            // It breaks apart, and the bag, cut loose, is lost with it.
+            self.bursts.push(Burst::new(SHARDS, pos, self.tick, 1));
+            self.take_load();
+            self.relic.fate = Some(Fate::Destroyed { frames });
             events.push(Event::Destroyed { frames });
         } else if taken {
             let condition = self.relic.condition;
-            self.physics.remove(self.relic.id);
-            if let Some(bag) = self.bag.take() {
-                self.physics.remove(bag.id);
-            }
-            self.outcome = Some(Outcome::Recovered { condition, frames });
+            self.take_load();
+            self.relic.fate = Some(Fate::Recovered { condition, frames });
             events.push(Event::Recovered { condition, frames });
+        }
+    }
+
+    /// Takes the relic and its bag out of the physics.
+    fn take_load(&mut self) {
+        self.physics.remove(self.relic.id);
+        if let Some(bag) = self.bag.take() {
+            self.physics.remove(bag.id);
         }
     }
 

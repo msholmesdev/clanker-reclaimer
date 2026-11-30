@@ -21,6 +21,7 @@ drag_linear = 80.0       # N per m/s
 drag_square = 80.0       # N per (m/s)²
 fragile_above = 1.0      # m/s: a knock that changes its speed by more harms it
 loss_per_mps = 25.0      # condition lost per m/s above that, in points of 100
+value = 600              # what it earns whole; less by its condition
 
 [bag]
 mass = 20.0              # kg
@@ -35,3 +36,22 @@ drag_square = 30.0       # N per (m/s)²
 [crane]
 reach = 5.0              # m: the crane takes the relic at this depth
 safe_rate = 1.0          # m/s: a relic that arrives faster is knocked
+
+[dive]
+tank = 3600.0            # surface litres of air; the lift bag fills from it too
+breathe = 5.0            # litres a second, always
+motor = 3.0              # litres a second more while the sub thrusts
+low_air = 0.25           # the share of the tank under which the air reads low
+rating = 55.0            # m: the hull's depth rating; deeper, it strains
+strain = 0.2             # points of hull a second for each meter beyond it
+cargo = 3                # slots of small salvage in the hold
+dock_depth = 2.0         # m: under the barge this shallow, Enter surfaces
+
+[salvage]
+count = 5                # how many of the map's salvage places hold something
+deep_bonus = 30.0        # m: a piece is worth its value once more for each this deep
+kinds = [
+    { name = "coins", value = 30 },
+    { name = "amphora", value = 20 },
+    { name = "idol", value = 45 },
+]

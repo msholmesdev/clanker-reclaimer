@@ -1,5 +1,5 @@
-# The M1 art: the rock of the room, the sub and the relic. Every sprite is filled
-# flat in its ramps' middle keys and lit from the top left.
+# The art: the rock of the room, the sub, the relic and the small salvage. Every
+# sprite is filled flat in its ramps' middle keys and lit from the top left.
 
 # The rock, from the side: five pieces in frame order (fill, outer, across, down,
 # inner). An edge toward the light is a shade lighter, one turned away a shade
@@ -87,3 +87,61 @@ mmmmmmMmmmmmmMmmmmmm
 mmMmmmmMMMMMMmmmmMmm
 mmMMMmmmmmmmmmmMMMmm
 mmmmmmmmmmmmmmmmmmmm
+
+# Small salvage, which the sub takes by touch. Each lies with its origin on the
+# floor under its middle, and glints in its second frame.
+sprite coins
+origin 3 5
+shade topleft
+outline ramp k
+...h...
+..hhh..
+.hhhhh.
+hhhhhhh
+
+...w...
+..hhh..
+.hhhhh.
+hhhhhhh
+
+sprite amphora
+origin 3 9
+shade topleft
+outline ramp k
+..uu..
+.uUUu.
+..uu..
+.uuuu.
+uuuuuu
+uuuuuu
+.uuuu.
+..uu..
+
+..uw..
+.uUUu.
+..uu..
+.uuuu.
+uuuuuu
+uuuuuu
+.uuuu.
+..uu..
+
+sprite idol
+origin 2 8
+shade topleft
+outline ramp k
+.mm.
+mkkm
+.mm.
+mmmm
+.mm.
+.mm.
+m..m
+
+.mw.
+mkkm
+.mm.
+mmmm
+.mm.
+.mm.
+m..m

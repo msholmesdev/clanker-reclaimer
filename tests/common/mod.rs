@@ -36,3 +36,19 @@ pub fn hud_text(world: &World) -> Vec<String> {
         })
         .collect()
 }
+
+/// Steps a world through a script, and returns the events.
+pub fn drive(world: &mut World, script: &str) -> Vec<Event> {
+    let script = Script::parse_inline(script).expect("a valid inline script");
+    let mut events = Vec::new();
+    for frame in 0..script.len() {
+        world.step(&script.input_at(frame), &mut events);
+    }
+    events
+}
+
+/// Moves a piece of salvage so its middle is on the sub.
+pub fn salvage_on_sub(world: &mut World, index: usize) {
+    let sub = world.physics.body(world.sub.id).expect("the sub's body").pos;
+    world.salvage[index].pos = sub + vec2(0.0, reclaimer::salvage::LIFT);
+}

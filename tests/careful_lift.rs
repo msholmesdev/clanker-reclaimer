@@ -1,15 +1,17 @@
-//! M1's last check: a careful lift succeeds in about two minutes, with the relic
-//! whole and nothing going wrong on the way.
+//! M1's last check, and M2's: a careful lift succeeds in about two minutes, with
+//! the relic whole and nothing going wrong on the way, and the dive around it
+//! ends at the barge with air and hull to spare and the relic paid for.
 //!
 //! A script cannot vent by feel, so a pilot flies the dive from the state, as a
 //! careful player would: down the shaft and under the overhang, rig, fill until
 //! the relic is light, push it along the seabed into the shaft, then lift it and
-//! vent to hold a slow ascent. The input it made is then replayed as a script.
+//! vent to hold a slow ascent, and once the crane has it, dock at the barge. The
+//! input it made is then replayed as a script.
 
 mod common;
 
 use engine::prelude::*;
-use reclaimer::{Event, Outcome, PX_PER_M, Tuning, World};
+use reclaimer::{Ending, Event, Fate, PX_PER_M, SURFACE_Y, Tuning, World};
 
 /// The ascent the pilot holds, in meters a second, and how far it lets it wander.
 const ASCENT: f32 = 0.6;
@@ -31,6 +33,8 @@ enum Phase {
     Clear,
     /// Fill until it leaves the seabed, then vent to hold the ascent.
     Lift,
+    /// Up to the barge, and surface.
+    Dock,
 }
 
 struct Pilot {
@@ -60,6 +64,15 @@ fn fly(world: &World, target: Vec2, speed: f32) -> Input {
 impl Pilot {
     fn input(&mut self, world: &World) -> Input {
         let sub = world.physics.body(world.sub.id).expect("the sub's body").pos;
+        if world.relic.fate.is_some() {
+            self.phase = Phase::Dock;
+        }
+        if self.phase == Phase::Dock {
+            return Input {
+                start: world.docked(),
+                ..fly(world, vec2(74.0, SURFACE_Y + 3.0), 40.0)
+            };
+        }
         let Some(relic) = world.physics.body(world.relic.id) else {
             return Input::NONE;
         };
@@ -125,6 +138,7 @@ impl Pilot {
                     ..fly(world, bag + vec2(24.0, 6.0), 40.0)
                 }
             }
+            Phase::Dock => unreachable!("the dock is flown above"),
         }
     }
 
@@ -148,7 +162,7 @@ fn fly_the_dive(limit: u32) -> (World, Vec<Event>, Script, f32) {
     let mut events = Vec::new();
     let mut script = Script::new();
     let mut fastest: f32 = 0.0;
-    while world.outcome.is_none() && world.tick < limit {
+    while world.payoff.is_none() && world.tick < limit {
         let input = pilot.input(&world);
         script = script.then(input, 1);
         world.step(&input, &mut events);
@@ -162,12 +176,12 @@ fn fly_the_dive(limit: u32) -> (World, Vec<Event>, Script, f32) {
 
 #[test]
 fn a_careful_lift_recovers_the_relic_whole_in_about_two_minutes() {
-    let (world, events, script, fastest) = fly_the_dive(4 * 60 * HZ);
-    let Some(Outcome::Recovered { condition, frames }) = world.outcome else {
+    let (world, events, script, fastest) = fly_the_dive(5 * 60 * HZ);
+    let Some(Fate::Recovered { condition, frames }) = world.relic.fate else {
         panic!(
-            "the dive did not end with the relic recovered by step {}: {:?}, readout {:?}",
+            "the relic was not recovered by step {}: {:?}, readout {:?}",
             world.tick,
-            world.outcome,
+            world.relic.fate,
             world.readout()
         );
     };
@@ -186,6 +200,22 @@ fn a_careful_lift_recovers_the_relic_whole_in_about_two_minutes() {
         "the lift took {seconds} s, not about two minutes"
     );
 
+    // Then the dive: docked with air and hull to spare, and the relic paid for.
+    let payoff = world.payoff.as_ref().expect("the dive ended");
+    assert_eq!(payoff.ending, Ending::Surfaced, "{payoff:?}");
+    assert!(payoff.air > 0.15, "the dive ended with {:.0}% of its air", payoff.air * 100.0);
+    assert!(payoff.hull > 0.5, "the dive ended with {:.0}% of its hull", payoff.hull * 100.0);
+    assert!(payoff.air < 0.6, "a careful lift left {:.0}% of the air: no pressure", payoff.air * 100.0);
+    let relic = &payoff.lines[0];
+    assert!(relic.kept && relic.value == world.tuning.relic.value, "{payoff:?}");
+    let total = payoff.frames / HZ;
+    eprintln!(
+        "careful dive: lift {seconds} s, dive {total} s, air {:.0}%, hull {:.0}%, earned {}",
+        payoff.air * 100.0,
+        payoff.hull * 100.0,
+        payoff.total
+    );
+
     // The dive as a script, to watch: `cargo sim run --script
     // out/test/careful_lift.json --sheet every:600`.
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out/test");
@@ -200,6 +230,7 @@ fn a_careful_lift_recovers_the_relic_whole_in_about_two_minutes() {
     }
     let mut runner = run.runner();
     runner.run_to(run.end());
-    assert_eq!(runner.state().outcome, world.outcome);
+    assert_eq!(runner.state().payoff, world.payoff);
     assert!(holds(runner.state(), "recovered_whole"));
+    assert!(holds(runner.state(), "surfaced_with_relic"));
 }

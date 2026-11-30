@@ -1,5 +1,5 @@
 //! The game as a whole: its assets folder is its asset list, its first frame
-//! shows the room and the readouts M1 asks for, and a run is the same every time.
+//! shows the room and the dials and readouts, and a run is the same every time.
 
 mod common;
 
@@ -56,7 +56,7 @@ fn the_first_frame_draws_the_room_the_sub_and_the_relic() {
 }
 
 #[test]
-fn the_hud_reads_depth_lift_against_weight_and_ascent_rate() {
+fn the_hud_reads_the_dials_and_the_load() {
     let world = World::new(1, Tuning::default());
     let text = hud_text(&world);
     let line = |start: &str| {
@@ -64,7 +64,10 @@ fn the_hud_reads_depth_lift_against_weight_and_ascent_rate() {
             .unwrap_or_else(|| panic!("no HUD line starts with `{start}`: {text:?}"))
             .clone()
     };
-    assert_eq!(line("SUB"), "SUB    3.3 m");
+    assert_eq!(line("DEPTH"), "DEPTH  3.3 m");
+    assert_eq!(line("AIR"), "AIR   100 %");
+    assert_eq!(line("HULL"), "HULL  100 %");
+    assert_eq!(line("HOLD"), "HOLD  0/3");
     assert_eq!(line("LOAD"), "LOAD  59.0 m");
     assert_eq!(line("LIFT"), "LIFT   0/120 kg");
     assert_eq!(line("RATE"), "RATE  +0.0 m/s");

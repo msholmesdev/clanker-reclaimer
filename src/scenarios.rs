@@ -5,12 +5,15 @@
 //! - `shaft`: the relic at the foot of the open shaft with the sub beside it, so
 //!   a lift meets nothing on its way up.
 //! - `drop`: the relic let go in the open shaft 15 m above the seabed.
+//!
+//! Every start fills some of the map's salvage places, by the seed.
 
 use engine::prelude::*;
 use physics::prelude::*;
 
 use crate::load::{RELIC_H, RELIC_W, relic_body};
-use crate::{PX_PER_M, ROOM, Relic, Sub, Tuning, World, sub};
+use crate::dive::{Career, Dive};
+use crate::{PX_PER_M, ROOM, Relic, Sub, Tuning, World, salvage, sub};
 
 /// The names `start` may take.
 pub const NAMES: [&str; 3] = ["dive", "shaft", "drop"];
@@ -51,9 +54,19 @@ pub fn build(seed: u64, tuning: Tuning) -> World {
     let relic_id = ids.next_id();
     physics.add(relic_id, relic_body(relic_pos, tuning.relic.mass));
 
+    let mut rng = Rng::new(seed);
+    let places: Vec<Vec2> = (map.spawns_of("salvage"))
+        .map(|cell| {
+            let rect = map.cell_rect(cell);
+            vec2(rect.center().x, rect.bottom())
+        })
+        .collect();
+    let salvage = salvage::place(&places, &tuning.salvage, &mut rng, &mut ids);
+    let dive = Dive::new(tuning.dive.tank);
+
     World {
         seed,
-        rng: Rng::new(seed),
+        rng,
         tuning,
         tick: 0,
         map,
@@ -68,9 +81,13 @@ pub fn build(seed: u64, tuning: Tuning) -> World {
             condition: 100.0,
             cooldown: 0,
             jolt: 0.0,
+            fate: None,
         },
         bag: None,
-        outcome: None,
+        salvage,
+        dive,
+        career: Career::default(),
+        payoff: None,
         bursts: Vec::new(),
         prev_input: Input::NONE,
     }

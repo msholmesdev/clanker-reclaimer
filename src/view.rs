@@ -1,13 +1,14 @@
-//! The frame: the room under a camera that follows the sub, the light that
-//! reaches it, and the HUD, which is drawn after the lights and so never dims.
+//! The frame: the room under a camera that follows the sub and the light that
+//! reaches it, then the HUD of `hud`, drawn after the lights so it never dims.
 
 use engine::prelude::*;
 use engine::{nearest_step, step_angle};
 
 use crate::colors::*;
+use crate::dive::{BARGE, y_of};
 use crate::load::{ATTACH, BAG_RADIUS, RELIC_H, RELIC_W};
 use crate::sub::SUB_RADIUS;
-use crate::{Outcome, PX_PER_M, SURFACE_Y, World, depth_of};
+use crate::{SURFACE_Y, World, depth_of, hud, salvage};
 
 /// The steps of the relic's sprite, as its `rotsprite` line has them.
 const RELIC_STEPS: u32 = 32;
@@ -15,12 +16,12 @@ const RELIC_STEPS: u32 = 32;
 /// The depth at which the light is the tuning's `ambient_deep`, in meters.
 const DEEP: f32 = 60.0;
 
-/// Where the barge floats and its crane's cable hangs, in pixels.
-const BARGE: Rect = Rect::new(36.0, SURFACE_Y - 5.0, 76.0, 9.0);
+/// Where the crane's cable hangs, in pixels.
 const CABLE_X: f32 = 124.0;
 
-const HUD_PANEL: Rect = Rect::new(170.0, 2.0, 148.0, 54.0);
-const HINT_Y: f32 = 168.0;
+/// Steps in a glint's cycle, and how many of them a piece of salvage glints.
+const GLINT_EVERY: u32 = 120;
+const GLINT_FOR: u32 = 8;
 
 /// The top of the canvas in the world: the sub in the middle, kept in the room.
 pub fn camera(world: &World) -> Vec2 {
@@ -46,7 +47,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let camera = camera(world);
     let room_w = (world.map.width() * world.map.cell_size().0) as f32;
     let room_h = (world.map.height() * world.map.cell_size().1) as f32;
-    let crane_y = SURFACE_Y + world.tuning.crane.reach * PX_PER_M;
+    let crane_y = y_of(world.tuning.crane.reach);
+    let rating_y = y_of(world.tuning.dive.rating);
 
     d.clear(WATER_3);
     d.camera(camera);
@@ -63,6 +65,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.rect(Rect::new(x, crane_y, 3.0, 1.0), WATER_7).tag("crane_reach", 0);
         x += 8.0;
     }
+    // How deep the hull is rated: dashes in the hull's color.
+    let mut x = 20.0;
+    while x < room_w - 20.0 {
+        d.rect(Rect::new(x, rating_y, 2.0, 1.0), HULL).tag("rating", 0);
+        x += 6.0;
+    }
     d.line(vec2(96.0, BARGE.y), vec2(96.0, 6.0), RUST_DARK);
     d.line(vec2(96.0, 6.0), vec2(CABLE_X, 10.0), RUST_DARK);
     d.line(vec2(CABLE_X, 10.0), vec2(CABLE_X, crane_y - 3.0), INK);
@@ -73,6 +81,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(BARGE.x + 11.0, BARGE.y - 6.0, 4.0, 3.0), WATER_7);
 
     d.tiles(&world.map).tag("room", 0);
+
+    for piece in &world.salvage {
+        let glint = (world.tick + piece.id * 37) % GLINT_EVERY < GLINT_FOR;
+        if let Some(sprite) = salvage::sprite(&piece.kind) {
+            d.sprite(sprite, piece.pos)
+                .frame(u32::from(glint))
+                .tag("salvage", piece.id);
+        }
+    }
 
     let sub = world.physics.body(world.sub.id);
     let relic = world.physics.body(world.relic.id);
@@ -155,111 +172,5 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
 
     d.camera(vec2(0.0, 0.0));
-    hud(world, d);
-}
-
-fn hud(world: &World, d: &mut DrawList) {
-    let readout = world.readout();
-    let tuning = &world.tuning;
-    d.rect(HUD_PANEL, INK.with_alpha(190)).tag("hud", 0);
-    let x = HUD_PANEL.x + 4.0;
-    d.text(
-        vec2(x, 6.0),
-        format!("SUB  {:5.1} m", readout.sub_depth.max(0.0)),
-        FOAM,
-    )
-    .tag("hud", 1);
-    let load = match readout.load_depth {
-        Some(depth) => format!("LOAD {:5.1} m", depth.max(0.0)),
-        None => "LOAD   --   ".to_string(),
-    };
-    d.text(vec2(x, 16.0), load, FOAM).tag("hud", 2);
-
-    let lift_color = if readout.lift >= readout.weight {
-        HULL_LIGHT
-    } else {
-        FOAM
-    };
-    d.text(
-        vec2(x, 26.0),
-        format!("LIFT {:3.0}/{:3.0} kg", readout.lift, readout.weight),
-        lift_color,
-    )
-    .tag("hud", 3);
-
-    // Under a twentieth it reads as still, and never as -0.0.
-    let rate = if readout.ascent_rate.abs() < 0.05 {
-        0.0
-    } else {
-        readout.ascent_rate
-    };
-    let rate_color = if rate.abs() > tuning.crane.safe_rate {
-        BAG
-    } else if rate.abs() > 0.7 * tuning.crane.safe_rate {
-        HULL_LIGHT
-    } else {
-        FOAM
-    };
-    d.text(vec2(x, 36.0), format!("RATE {rate:+5.1} m/s"), rate_color)
-        .tag("hud", 4);
-
-    let condition_color = if readout.condition < 100.0 {
-        BAG
-    } else {
-        FOAM
-    };
-    d.text(
-        vec2(x, 46.0),
-        format!("COND {:3.0} %", readout.condition),
-        condition_color,
-    )
-    .tag("hud", 5);
-
-    match world.outcome {
-        Some(outcome) => end_panel(outcome, d),
-        None => {
-            if let Some(hint) = hint(world) {
-                let w = hint.len() as f32 * 8.0;
-                let pos = vec2(((CANVAS_W as f32 - w) / 2.0).floor(), HINT_Y);
-                d.rect(Rect::new(pos.x - 3.0, pos.y - 2.0, w + 5.0, 12.0), INK.with_alpha(190))
-                    .tag("hud", 6);
-                d.text(pos, hint, FOAM).tag("hud", 7);
-            }
-        }
-    }
-}
-
-/// What the player can do now, as one line.
-pub fn hint(world: &World) -> Option<&'static str> {
-    world.work_point()?;
-    match (&world.bag, world.in_reach()) {
-        (None, true) if world.rig_point().is_some() => Some("Z: RIG THE LIFT BAG"),
-        (None, true) => Some("NO ROOM ABOVE FOR THE BAG"),
-        (None, false) => None,
-        (Some(bag), true) if bag.spilling => Some("BAG FULL   X: VENT"),
-        (Some(_), true) => Some("Z: AIR   X: VENT"),
-        (Some(_), false) => Some("TOO FAR FROM THE BAG"),
-    }
-}
-
-fn end_panel(outcome: Outcome, d: &mut DrawList) {
-    let (title, line, frames) = match outcome {
-        Outcome::Recovered { condition, frames } => (
-            "RELIC RECOVERED",
-            format!("CONDITION {condition:3.0} %"),
-            frames,
-        ),
-        Outcome::Destroyed { frames } => ("RELIC DESTROYED", "CONDITION   0 %".to_string(), frames),
-    };
-    let seconds = frames / HZ;
-    let time = format!("TIME {}:{:02}", seconds / 60, seconds % 60);
-    let panel = Rect::new(72.0, 62.0, 176.0, 58.0);
-    d.rect(panel, INK.with_alpha(220)).tag("hud", 10);
-    d.rect_outline(panel, FOAM).tag("hud", 11);
-    let center = |text: &str| ((CANVAS_W as f32 - text.len() as f32 * 8.0) / 2.0).floor();
-    d.text(vec2(center(title), 68.0), title, HULL_LIGHT).tag("hud", 12);
-    d.text(vec2(center(&line), 82.0), line.clone(), FOAM).tag("hud", 13);
-    d.text(vec2(center(&time), 94.0), time.clone(), FOAM).tag("hud", 14);
-    let again = "ENTER: DIVE AGAIN";
-    d.text(vec2(center(again), 108.0), again, WATER_7).tag("hud", 15);
+    hud::draw(world, d);
 }

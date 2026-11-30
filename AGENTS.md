@@ -14,23 +14,28 @@ A side-view, non-combat submarine salvage game on Clanker Engine, a 2D engine in
 - The canvas is 320×180. The window scales it ×4, and screenshots ×2 unless `--scale` says otherwise.
 - The origin is top-left, +x is right, +y is down. Units are pixels and seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
-- The game is M1, the lift prototype: one room, one relic, one lift. A pixel is a sixth of a meter (`PX_PER_M`), and the surface is at y 32 (`SURFACE_Y`).
-- `src/lib.rs` is `World`, `Tuning`, `Event` and the `impl Game`, whose `NAME` is `reclaimer` and `TITLE` `Reclaimer`. Its `step` calls each system in order, and its modules are one a system:
+- The game is M2, the dive loop: one room, one relic and its lift, small salvage, and a dive that ends at the barge with a payoff. A pixel is a sixth of a meter (`PX_PER_M`), and the surface is at y 32 (`SURFACE_Y`).
+- `src/lib.rs` is `World`, `Event` and the `impl Game`, whose `NAME` is `reclaimer` and `TITLE` `Reclaimer`. Its `step` calls each system in order, and its modules are one a system:
   - `src/lift.rs`: the pressure model of the design, plain functions.
   - `src/sub.rs`: the sub, a circle body, and how input drives it.
   - `src/load.rs`: the relic, the lift bag, the rope between them, knocks and the crane.
-  - `src/view.rs`: the frame: the room, the lights and the HUD.
+  - `src/salvage.rs`: the small salvage, where it lies, what it is worth, and the hold.
+  - `src/dive.rs`: air, the hull's rating, docking at the barge, how a dive ends, its payoff, and the bank that outlives it.
+  - `src/view.rs`: the frame: the room and the lights.
+  - `src/hud.rs`: the dials, the load's readouts, the hint and the payoff screen, drawn after the lights.
   - `src/scenarios.rs`: the starts, `dive`, `shaft` and `drop`, named by the tuning's `start`.
   - `src/colors.rs`: the palette's colors the code draws with.
+  - `src/tuning.rs`: `Tuning`, a struct a table.
+- The sub's air is surface litres in its tank: breath, thrust and every litre put in the bag come out of it. Deeper than `dive.rating` the hull strains. Empty air or hull ends the dive with the hold lost; `start` under the barge ends it and sells the hold. The relic is paid for once the crane has it.
 - The sub, the relic and the bag are bodies in `physics` with no gravity: every force is the game's, added to a body's velocity before each physics step. The rope is the game's too, and pulls on the relic's middle.
-- `tuning.toml` holds the tuning, a table a system: `[water]`, `[sub]`, `[relic]`, `[bag]` and `[crane]`, in meters, kilograms, litres and seconds.
-- `assets/room.map` is the room, 40 by 52 cells of 8, and `assets/art.sprites` the rock, the sub and the relic. Asset files go in `assets/`, each listed in `Game::ASSETS`.
+- `tuning.toml` holds the tuning, a table a system: `[water]`, `[sub]`, `[relic]`, `[bag]`, `[crane]`, `[dive]` and `[salvage]`, in meters, kilograms, litres and seconds.
+- `assets/room.map` is the room, 40 by 52 cells of 8, its `o` cells the places salvage may lie, and `assets/art.sprites` the rock, the sub, the relic and the salvage (`coins`, `amphora`, `idol`; a kind of `[salvage]` must be one of `salvage::SPRITES`). Asset files go in `assets/`, each listed in `Game::ASSETS`.
 - `assets/palette.txt` is the game's colors, 31 of the engine's 32, each material a ramp from dark to light: `water` (keys `1` to `7`, trench to surface), `rock`, `silt`, `hull`, `stone`, `rust`, `bag` and `kelp`, with `k` ink, `w` foam and `c` glow in no ramp. One slot is spare.
 - The art is flat-fill pixel art: fill a sprite in its ramps' middle keys with `shade topleft` and `outline ramp k`. Water is cool and its color is the depth; the sub (`hull`), relics (`stone`) and lift bags (`bag`) are the warm things. Darkness is the engine's lights layer, not paint, and the HUD is drawn after it: `w` for a readout, `Y` for caution, `b` for danger.
-- The game's controls: the arrows fly the sub, `a` near the relic rigs the bag, `a` held near the bag adds air, `b` held vents it, and `start` dives again once a lift has ended.
+- The game's controls: the arrows fly the sub, `a` near the relic rigs the bag, `a` held near the bag adds air, `b` held vents it, the sub takes salvage by touch, `start` under the barge at the surface ends the dive, and `start` on the payoff dives again.
 - The buttons are `left`, `right`, `up`, `down`, `a`, `b` and `start`. In the window: arrows or WASD, Space or Z for `a`, X for `b`, Enter for `start`. Game code reads `Input`, never keys.
 - The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. The guide has the rest.
-- The tests, a file a system: `tests/lift.rs`, `tests/sub.rs`, `tests/load.rs`, `tests/world.rs` for the game as a whole, `tests/palette.rs`, `tests/dependencies.rs`, and `tests/careful_lift.rs`, where a pilot flies a whole dive from the state and writes its input to `out/test/careful_lift.json` for `cargo sim run --script`. `tests/common/mod.rs` is what they share.
+- The tests, a file a system: `tests/lift.rs`, `tests/sub.rs`, `tests/load.rs`, `tests/salvage.rs`, `tests/dive.rs`, `tests/world.rs` for the game as a whole, `tests/palette.rs`, `tests/dependencies.rs`, and `tests/careful_lift.rs`, where a pilot flies a whole dive from the state, lifts the relic and docks, and writes its input to `out/test/careful_lift.json` for `cargo sim run --script`. `tests/common/mod.rs` is what they share.
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for every system from it.
 
 ## Working rules

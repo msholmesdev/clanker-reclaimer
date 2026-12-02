@@ -1,8 +1,10 @@
-//! Reclaimer, at M3 of `docs/design.md`: excavation and rigging depth. One room
-//! 60 m deep, a sub with air, a hull rating and a hold, one relic of three
-//! kinds buried in silt under an overhang, an airlift to dig it out, lift bags
-//! rigged to its attach points to raise it to the crane's hook, small salvage
-//! on the ledges, and a barge to surface at, where the dive is paid for.
+//! Reclaimer, at M4 of `docs/design.md`: the diver. One room 60 m deep, a sub
+//! with air, a hull rating and a hold, one relic of three kinds buried in silt
+//! under an overhang, an airlift to dig it out, lift bags rigged to its attach
+//! points to raise it to the crane's hook, small salvage on the ledges, and a
+//! barge to surface at, where the dive is paid for. The sub's pilot locks out
+//! as a diver; and a shallow reef, the `reef` start, is worked by the diver
+//! alone from the barge, with no sub.
 //!
 //! The sub, the relic and the bags are rigid bodies in `physics`, whose gravity
 //! is zero: every force, weight, lift, thrust and drag, is the game's, added to
@@ -16,6 +18,7 @@
 //! - `airlift`: the silt and the airlift that clears it.
 //! - `salvage`: the small salvage and the sub's hold.
 //! - `dive`: air, the hull, docking, the end of a dive and its payoff.
+//! - `diver`: the diver, its tank, the lockout, the ladder and the hose.
 //! - `view`: the frame: the world and its lights.
 //! - `hud`: the readouts, the hint and the payoff screen, drawn unlit.
 //! - `scenarios`: the starts, the game's own and those tests begin from.
@@ -33,6 +36,7 @@ pub mod airlift;
 pub mod colors;
 pub mod crane;
 pub mod dive;
+pub mod diver;
 pub mod hud;
 pub mod life;
 pub mod lift;
@@ -48,6 +52,7 @@ pub mod view;
 pub use airlift::{Airlift, Silt};
 pub use crane::Crane;
 pub use dive::{Career, Dive, Ending, Payoff};
+pub use diver::Diver;
 pub use load::{Bag, Work};
 pub use relic::Relic;
 pub use salvage::Salvage;
@@ -62,6 +67,9 @@ pub const SURFACE_Y: f32 = 32.0;
 
 /// The map of the room, in `assets/room.map`.
 pub const ROOM: &str = "room";
+
+/// The map of the shallow reef the diver works from the barge, in `assets/reef.map`.
+pub const REEF: &str = "reef";
 
 /// The depth in meters of a y in pixels. Negative above the surface.
 pub fn depth_of(y: f32) -> f32 {
@@ -95,6 +103,12 @@ pub enum Event {
     OutOfAir { frames: u32 },
     /// The hull gave way and the sub was hauled up without its cargo.
     HullBreached { frames: u32 },
+    /// The diver strained too deep and was hauled up without the cargo.
+    Blackout { frames: u32 },
+    /// The diver left the sub through its lockout.
+    LockedOut,
+    /// The diver came back into the sub, and its tank was filled.
+    LockedIn,
 }
 
 /// What became of the relic, once its lift has ended.
@@ -110,6 +124,8 @@ pub enum Fate {
 pub struct Readout {
     /// Meters.
     pub sub_depth: f32,
+    /// Meters: the diver's while it is out, else the sub's.
+    pub depth: f32,
     /// Meters, while the relic is in the water.
     pub load_depth: Option<f32>,
     /// Kilograms the bags lift now. Zero with none.
@@ -130,6 +146,10 @@ pub struct Readout {
     /// The shares of the tank and the hull left, from 0 to 1.
     pub air: f32,
     pub hull: f32,
+    /// The shares of the diver's tank and of what it can bear left, from 0 to
+    /// 1, while it is out.
+    pub diver_air: Option<f32>,
+    pub diver_health: Option<f32>,
     /// Pieces in the hold, and its slots.
     pub cargo: u32,
     pub slots: u32,
@@ -160,6 +180,11 @@ pub struct World {
     pub salvage: Vec<Salvage>,
     /// Air, hull and the hold.
     pub dive: Dive,
+    /// The diver, in the water or in the sub.
+    pub diver: Diver,
+    /// Meters: how deep the crane's hook hangs at this site, if its map says;
+    /// else the tuning's `crane.cable`.
+    pub hook_depth: Option<f32>,
     /// What outlives the dive.
     pub career: Career,
     /// How the dive ended and what it earned, once it has.
@@ -179,6 +204,7 @@ impl World {
         let relic = self.physics.body(self.relic.id);
         Readout {
             sub_depth,
+            depth: self.player_depth(),
             load_depth: relic.map(|body| depth_of(body.pos.y)),
             lift: self.lift(),
             weight: self.relic_kind().wet_weight,
@@ -187,10 +213,12 @@ impl World {
             tilt: (self.relic_kind().max_tilt)
                 .and_then(|_| relic.map(|body| relic::tilt(body.angle))),
             bags: self.bags.len() as u32,
-            bag_slots: self.tuning.bag.count,
+            bag_slots: self.bag_count(),
             suction: self.airlift.suction,
             air: self.dive.air / self.tuning.dive.tank,
             hull: self.dive.hull / 100.0,
+            diver_air: (self.diver_out()).then(|| self.diver.air / self.tuning.diver.tank),
+            diver_health: (self.diver_out()).then_some(self.diver.health / 100.0),
             cargo: self.dive.cargo.len() as u32,
             slots: self.tuning.dive.cargo,
         }
@@ -216,6 +244,10 @@ impl Game for World {
             name: "room.map",
             bytes: include_bytes!("../assets/room.map"),
         },
+        AssetFile {
+            name: "reef.map",
+            bytes: include_bytes!("../assets/reef.map"),
+        },
     ];
 
     type Tuning = Tuning;
@@ -240,13 +272,24 @@ impl Game for World {
         self.tick += 1;
         self.bursts.retain(|burst| !burst.finished(self.tick));
 
-        self.drive_sub(input);
+        // While the diver is out the arrows swim it, and the sub, parked, drifts.
+        if self.diver_out() {
+            self.drive_sub(&Input::NONE);
+            self.drive_diver(input);
+        } else {
+            self.drive_sub(input);
+        }
         let work = self.work();
         self.use_airlift(input, work, events);
+        self.fan(input, work, events);
         let aimed = self.work_load(input, &pressed, work, events);
         self.physics.step();
         self.settle_load(aimed, events);
         self.collect(events);
+        let mut pressed = pressed;
+        if self.lock(&pressed, events) {
+            pressed.start = false;
+        }
         self.spend(input, &pressed, events);
         self.swim();
     }
@@ -296,11 +339,11 @@ impl Game for World {
                 relic::FORMS.map(|form| form.name)
             ));
         }
-        if self.bags.len() as u32 > self.tuning.bag.count {
+        if self.bags.len() as u32 > self.bag_count() {
             return Err(format!(
-                "{} bags are rigged and the sub carries {}",
+                "{} bags are rigged and there are {}",
                 self.bags.len(),
-                self.tuning.bag.count
+                self.bag_count()
             ));
         }
         let points = self.relic_form().points.len();
@@ -373,6 +416,28 @@ impl Game for World {
                 "the hold has {} pieces in {} slots",
                 dive.cargo.len(),
                 self.tuning.dive.cargo
+            ));
+        }
+        let diver = &self.diver;
+        if !(0.0..=self.tuning.diver.tank).contains(&diver.air) {
+            return Err(format!(
+                "the diver's tank holds {} litres, not from 0 to {}",
+                diver.air, self.tuning.diver.tank
+            ));
+        }
+        if !(0.0..=100.0).contains(&diver.health) {
+            return Err(format!(
+                "the diver is at {}, not from 0 to 100",
+                diver.health
+            ));
+        }
+        if !self.has_sub() && !self.diver_out() {
+            return Err("there is no sub and the diver is not in the water".into());
+        }
+        if self.payoff.is_none() && self.diver_out() && (diver.air <= 0.0 || diver.health <= 0.0) {
+            return Err(format!(
+                "the dive goes on with the diver's {} litres and {} points",
+                diver.air, diver.health
             ));
         }
         if self.payoff.is_none() && (dive.air <= 0.0 || dive.hull <= 0.0) {

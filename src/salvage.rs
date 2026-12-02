@@ -1,15 +1,15 @@
 //! Small salvage: coins, jars and idols lying on ledges and the seabed. The sub
-//! takes one by touching it, if its hold has a free slot. Each is worth its
-//! kind's value, more the deeper it lies.
+//! or the diver takes one by touching it, if the hold has a free slot. Each is
+//! worth its kind's value, more the deeper it lies.
 //!
 //! The map's `salvage` spawns are where they may lie. A dive fills some of them,
-//! chosen with the kind of each by the dive's RNG.
+//! chosen with the kind of each by the dive's RNG. Its `crevice` spawns, in
+//! gaps too narrow for the sub, always hold the kind worth most.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::dive::Find;
-use crate::sub::SUB_RADIUS;
 use crate::{Event, SalvageTuning, World, depth_of};
 
 /// How far from its floor point the middle of a piece is, in pixels.
@@ -82,11 +82,27 @@ pub fn place(
         .collect()
 }
 
+/// The salvage of the map's crevices: a piece in each, always, of the kind
+/// worth most, since only the diver can reach it.
+pub fn place_crevices(places: &[Vec2], tuning: &SalvageTuning, ids: &mut Ids) -> Vec<Salvage> {
+    let Some(kind) = tuning.kinds.iter().max_by_key(|kind| kind.value) else {
+        return Vec::new();
+    };
+    (places.iter())
+        .map(|&pos| Salvage {
+            id: ids.next_id(),
+            kind: kind.name.clone(),
+            pos,
+            value: worth(kind.value, depth_of(pos.y), tuning),
+        })
+        .collect()
+}
+
 impl World {
-    /// The salvage the sub touches, if any.
+    /// The salvage the diver, or else the sub, touches, if any.
     pub fn touching(&self) -> Option<&Salvage> {
-        let sub = self.physics.body(self.sub.id)?;
-        (self.salvage.iter()).find(|piece| sub.pos.distance(piece.middle()) <= SUB_RADIUS + TOUCH)
+        let (pos, radius) = self.player()?;
+        (self.salvage.iter()).find(|piece| pos.distance(piece.middle()) <= radius + TOUCH)
     }
 
     /// Whether the hold is full.

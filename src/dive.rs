@@ -6,10 +6,12 @@
 //! of it. The hull is points of 100; deeper than its rating it strains and loses
 //! them, more the deeper it goes. Cargo is slots of small salvage.
 //!
-//! A dive ends three ways. `start` at the barge surfaces: the cargo is sold and
-//! the relic, if the crane has it, with it. With the tank empty or the hull gone
-//! the sub is hauled up and its cargo is lost; a relic already on the barge is
-//! kept. Either way the payoff shows what the dive earned, and the bank, which
+//! A dive ends four ways. `start` at the barge surfaces, the sub under it with
+//! its pilot aboard, or with no sub the diver at its ladder: the cargo is sold
+//! and the relic, if the crane has it, with it. With the sub's tank or the
+//! diver's empty, the hull gone or the diver strained past bearing, the sub
+//! and the diver are hauled up and the cargo is lost; a relic already on the
+//! barge is kept. Either way the payoff shows what the dive earned, and the bank, which
 //! outlives the dive, grows by it.
 
 use engine::prelude::*;
@@ -56,6 +58,8 @@ pub enum Ending {
     Surfaced,
     OutOfAir,
     HullBreached,
+    /// The diver strained too deep for too long.
+    Blackout,
 }
 
 /// The end of a dive and what it earned: the screen after it.
@@ -104,9 +108,15 @@ impl World {
         (self.physics.body(self.sub.id)).map_or(0.0, |body| depth_of(body.pos.y))
     }
 
-    /// Whether the sub is at the surface under the barge, where `start` ends the
-    /// dive.
+    /// Whether `start` ends the dive now: the sub at the surface under the
+    /// barge with its pilot aboard, or with no sub, the diver at its ladder.
     pub fn docked(&self) -> bool {
+        if !self.has_sub() {
+            return self.at_ladder();
+        }
+        if self.diver_out() {
+            return false;
+        }
         let Some(sub) = self.physics.body(self.sub.id) else {
             return false;
         };
@@ -114,7 +124,17 @@ impl World {
         under && depth_of(sub.pos.y) <= self.tuning.dive.dock_depth
     }
 
-    /// Whether the tank is low enough to read as a warning.
+    /// The share of the air left that matters most: the sub's tank, or with no
+    /// sub, the diver's.
+    pub fn air_share(&self) -> f32 {
+        if self.has_sub() {
+            self.dive.air / self.tuning.dive.tank
+        } else {
+            self.diver.air / self.tuning.diver.tank
+        }
+    }
+
+    /// Whether the sub's tank is low enough to read as a warning.
     pub fn air_low(&self) -> bool {
         self.dive.air < self.tuning.dive.low_air * self.tuning.dive.tank
     }
@@ -132,22 +152,30 @@ impl World {
     }
 
     /// The dive's part of a step, after the physics: breath, the motor, the
-    /// strain on the hull, and the end of the dive if it has come.
+    /// strain on the hull, the diver's breath and strain, and the end of the
+    /// dive if it has come.
     pub(crate) fn spend(&mut self, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
         let tuning = self.tuning.dive.clone();
-        let thrusting = input.axis_x() != 0.0 || input.axis_y() != 0.0;
-        let motor = if thrusting { tuning.motor } else { 0.0 };
-        self.draw_air((tuning.breathe + motor) * DT);
+        if self.has_sub() && !self.diver_out() {
+            // The pilot breathes the sub's tank while aboard, and drives it.
+            let thrusting = input.axis_x() != 0.0 || input.axis_y() != 0.0;
+            let motor = if thrusting { tuning.motor } else { 0.0 };
+            self.draw_air((tuning.breathe + motor) * DT);
+        }
+        self.breathe_diver();
 
         let over = self.sub_depth() - tuning.rating;
         if over > 0.0 {
             self.dive.hull = (self.dive.hull - over * tuning.strain * DT).max(0.0);
         }
 
+        let diver_out = self.diver_out();
         if self.dive.hull <= 0.0 {
             self.end(Ending::HullBreached, events);
-        } else if self.dive.air <= 0.0 {
+        } else if self.dive.air <= 0.0 || (diver_out && self.diver.air <= 0.0) {
             self.end(Ending::OutOfAir, events);
+        } else if diver_out && self.diver.health <= 0.0 {
+            self.end(Ending::Blackout, events);
         } else if pressed.start && self.docked() {
             self.end(Ending::Surfaced, events);
         }
@@ -199,13 +227,14 @@ impl World {
             lines,
             total,
             bank: self.career.bank,
-            air: self.dive.air / self.tuning.dive.tank,
+            air: self.air_share(),
             hull: self.dive.hull / 100.0,
         });
         events.push(match ending {
             Ending::Surfaced => Event::Surfaced { total, frames },
             Ending::OutOfAir => Event::OutOfAir { frames },
             Ending::HullBreached => Event::HullBreached { frames },
+            Ending::Blackout => Event::Blackout { frames },
         });
     }
 

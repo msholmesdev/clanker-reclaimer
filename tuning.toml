@@ -1,5 +1,5 @@
 # Where the game starts: "dive", the game itself, or a scenario of
-# src/scenarios.rs, "shaft" or "drop".
+# src/scenarios.rs, "shaft", "drop" or "reef" (the diver from the boat).
 start = "dive"
 
 [water]
@@ -66,6 +66,24 @@ rating = 55.0            # m: the hull's depth rating; deeper, it strains
 strain = 0.2             # points of hull a second for each meter beyond it
 cargo = 3                # slots of small salvage in the hold
 dock_depth = 2.0         # m: under the barge this shallow, Enter surfaces
+
+[diver]
+tank = 1200.0            # surface litres in the diver's tank
+breathe = 2.5            # litres a second at the surface; times the pressure
+limit = 35.0             # m: deeper, the diver strains
+strain = 2.0             # points of 100 a second for each meter beyond it
+mass = 80.0              # kg
+thrust = 9.0             # m/s²; its top speed is thrust / drag
+drag = 3.0               # a second
+reach = 3.0              # m: how near the diver rigs, works a bag, hooks and fans
+fan = 0.35               # cells of silt a second, fanned by hand
+fan_air = 2.0            # litres a second more while fanning; times the pressure
+hose = 30.0              # m from the boat's hose reel within which a bag fills
+hose_rate = 10.0         # litres a second at the bag's depth
+bags = 2                 # bags the diver carries from the boat
+refill = 300.0           # litres a second into the tank at the ladder
+chamber = 60.0           # litres: the sub's lockout; times the pressure to flood it
+still = 0.5              # m/s: the sub must be this slow to lock out
 
 [salvage]
 count = 5                # how many of the map's salvage places hold something

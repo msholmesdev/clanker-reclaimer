@@ -12,9 +12,12 @@ use crate::relic::lean;
 use crate::sub::SUB_RADIUS;
 use crate::{Fate, World};
 
-/// The sub's dials, a panel at the top right: a bar of air, a bar of hull, the
-/// depth and a pip a slot of the hold.
+/// The dials, a panel at the top right: a bar of the sub's air and of its hull,
+/// a bar of the diver's air and of what it can bear while it is out, the depth
+/// and a pip a slot of the hold. This is its size with two bars.
 const DIALS: Rect = Rect::new(250.0, 2.0, 68.0, 31.0);
+/// The height of a row of the dials.
+const ROW: f32 = 8.0;
 /// The length of the air's bar and the hull's, in pixels.
 pub const BAR: f32 = 52.0;
 /// The length of the airlift's bar, over the sub while it sucks.
@@ -45,7 +48,65 @@ pub const LIFT: u32 = 3;
 pub const RATE: u32 = 4;
 pub const LEVEL: u32 = 5;
 pub const CONDITION: u32 = 6;
+pub const DIVER_AIR: u32 = 7;
+pub const DIVER_HEALTH: u32 = 8;
 
+/// The frames of the `dials` sprite: the sub's air, its hull, the diver's tank
+/// and the diver.
+const ICON_AIR: u32 = 0;
+const ICON_HULL: u32 = 1;
+const ICON_DIVER_AIR: u32 = 0;
+const ICON_DIVER: u32 = 1;
+
+/// The dials' panel, its height by its bars.
+fn panel(world: &World) -> Rect {
+    let rows = bars(world).len() as f32;
+    Rect::new(DIALS.x, DIALS.y, DIALS.w, DIALS.h + (rows - 2.0) * ROW)
+}
+
+/// The dials' bars: each its share, its color, its id and its icon.
+fn bars(world: &World) -> Vec<(f32, Color, u32, u32)> {
+    let readout = world.readout();
+    let low = world.tuning.dive.low_air;
+    let air_color = |share: f32| {
+        if share < low / 2.0 {
+            BAG
+        } else if share < low {
+            HULL_LIGHT
+        } else {
+            FOAM
+        }
+    };
+    let worn = |share: f32, straining: bool| {
+        if share < HULL_DANGER {
+            BAG
+        } else if straining || share < 1.0 {
+            HULL_LIGHT
+        } else {
+            FOAM
+        }
+    };
+    let mut bars = Vec::new();
+    if world.has_sub() {
+        bars.push((readout.air, air_color(readout.air), AIR, ICON_AIR));
+        bars.push((
+            readout.hull,
+            worn(readout.hull, world.straining()),
+            HULL_LEFT,
+            ICON_HULL,
+        ));
+    }
+    if let (Some(air), Some(health)) = (readout.diver_air, readout.diver_health) {
+        bars.push((air, air_color(air), DIVER_AIR, ICON_DIVER_AIR));
+        bars.push((
+            health,
+            worn(health, world.diver_straining()),
+            DIVER_HEALTH,
+            ICON_DIVER,
+        ));
+    }
+    bars
+}
 /// The payoff screen.
 const PAYOFF: Rect = Rect::new(28.0, 20.0, 264.0, 138.0);
 
@@ -80,43 +141,30 @@ pub fn draw(world: &World, d: &mut DrawList, camera: Vec2) {
     }
 }
 
-/// The sub's dials: air and hull as bars, the depth, and the hold as pips.
+/// The dials: the air and the hull as bars, and the diver's while it is out,
+/// the depth, and the hold as pips.
 fn dials(world: &World, d: &mut DrawList) {
     let readout = world.readout();
     let low = world.tuning.dive.low_air;
     let blink = (world.tick / BLINK).is_multiple_of(2);
-    let depth_color = if world.straining() { HULL_LIGHT } else { FOAM };
-    let air_color = if readout.air < low / 2.0 {
-        BAG
-    } else if readout.air < low {
-        HULL_LIGHT
-    } else {
-        FOAM
-    };
-    let hull_color = if readout.hull < HULL_DANGER {
-        BAG
-    } else if world.straining() || readout.hull < 1.0 {
-        HULL_LIGHT
-    } else {
-        FOAM
-    };
-    d.rect(DIALS, shade()).tag("hud", 20);
+    let straining = world.straining() || world.diver_straining();
+    let depth_color = if straining { HULL_LIGHT } else { FOAM };
+    let dials = panel(world);
+    d.rect(dials, shade()).tag("hud", 20);
 
-    let x = DIALS.x + 3.0;
-    let bars = [
-        (readout.air, air_color, AIR),
-        (readout.hull, hull_color, HULL_LEFT),
-    ];
-    for (row, (share, color, id)) in bars.into_iter().enumerate() {
-        let y = DIALS.y + 3.0 + row as f32 * 8.0;
+    let x = dials.x + 3.0;
+    let bars = bars(world);
+    let rows = bars.len() as f32;
+    for (row, (share, color, id, icon)) in bars.into_iter().enumerate() {
+        let y = dials.y + 3.0 + row as f32 * ROW;
         d.sprite("dials", vec2(x, y))
-            .frame(row as u32)
+            .frame(icon)
             .tag("hud", 21 + row as u32);
         let trough = Rect::new(x + 10.0, y + 1.0, BAR, 5.0);
         d.rect(trough, WATER_2);
         d.rect(Rect::new(trough.x, trough.y, bar(share, BAR), 5.0), color)
             .tag("dial", id);
-        if id == AIR {
+        if id == AIR || id == DIVER_AIR {
             // A notch where the air reads low.
             d.rect(Rect::new(trough.x + bar(low, BAR), trough.y, 1.0, 2.0), INK);
         }
@@ -128,9 +176,9 @@ fn dials(world: &World, d: &mut DrawList) {
         }
     }
 
-    let depth = format!("{:.1}m", readout.sub_depth.max(0.0));
-    d.text(vec2(x, DIALS.y + 20.0), depth, depth_color)
-        .tag("hud", 23);
+    let below = dials.y + 4.0 + rows * ROW;
+    let depth = format!("{:.1}m", readout.depth.max(0.0));
+    d.text(vec2(x, below), depth, depth_color).tag("hud", 23);
 
     // The hold, a pip a slot from the right: full ones first.
     let (size, step) = if readout.slots <= 3 {
@@ -143,9 +191,9 @@ fn dials(world: &World, d: &mut DrawList) {
     } else {
         HULL
     };
-    let left = DIALS.right() - 2.0 - readout.slots as f32 * step;
+    let left = dials.right() - 2.0 - readout.slots as f32 * step;
     for slot in 0..readout.slots {
-        let pip = Rect::new(left + slot as f32 * step, DIALS.y + 22.0, size, size);
+        let pip = Rect::new(left + slot as f32 * step, below + 2.0, size, size);
         if slot < readout.cargo {
             d.rect(pip, held).tag("held", slot);
         } else {
@@ -193,7 +241,8 @@ fn fate(world: &World, d: &mut DrawList) {
         None => return,
     };
     let w = line.len() as f32 * 8.0;
-    let pos = vec2(DIALS.right() - w - 2.0, DIALS.bottom() + 4.0);
+    let dials = panel(world);
+    let pos = vec2(dials.right() - w - 2.0, dials.bottom() + 4.0);
     d.rect(Rect::new(pos.x - 3.0, pos.y - 2.0, w + 5.0, 12.0), shade())
         .tag("hud", 30);
     d.text(pos, line, color).tag("hud", 31);
@@ -220,7 +269,7 @@ fn load(world: &World, d: &mut DrawList, camera: Vec2) {
         let y = if below {
             HINT_Y - 10.0
         } else {
-            DIALS.bottom() + 18.0
+            panel(world).bottom() + 18.0
         };
         let depth = format!("{:.0}m", readout.load_depth.unwrap_or(0.0).max(0.0));
         let w = depth.len() as f32 * 8.0;
@@ -358,7 +407,9 @@ pub fn hint(world: &World) -> Option<&'static str> {
         Some(Work::Rig(_)) => return Some("Z: RIG A LIFT BAG"),
         Some(Work::Bag(index)) => {
             let spilling = world.bags.get(index).is_some_and(|bag| bag.spilling);
-            return Some(if spilling {
+            return Some(if world.diver_out() && !world.in_hose_reach() {
+                "NO HOSE HERE   X: VENT"
+            } else if spilling {
                 "BAG FULL   X: VENT"
             } else {
                 "Z: AIR   X: VENT"
@@ -370,16 +421,34 @@ pub fn hint(world: &World) -> Option<&'static str> {
             return Some("GENTLY: THE AIRLIFT SCOURS IT");
         }
         Some(Work::Airlift(_)) => return Some("Z: AIRLIFT THE SILT"),
+        Some(Work::Fan(_)) => return Some("Z: FAN THE SILT BY HAND"),
         None => {}
+    }
+    if world.can_lock_in() {
+        return Some("ENTER: LOCK IN");
     }
     if let Some(trouble) = world.rig_trouble() {
         return Some(trouble);
     }
     if world.docked() {
-        return Some("ENTER: SURFACE AND SELL");
+        return Some(if world.has_sub() {
+            "ENTER: SURFACE AND SELL"
+        } else {
+            "ENTER: CLIMB ABOARD, SELL"
+        });
+    }
+    if world.diver_straining() {
+        return Some("TOO DEEP: THE DIVER STRAINS");
     }
     if world.straining() {
         return Some("TOO DEEP: THE HULL STRAINS");
+    }
+    if world.diver_air_low() {
+        return Some(if world.has_sub() {
+            "AIR LOW: BACK TO THE SUB"
+        } else {
+            "AIR LOW: BACK TO THE LADDER"
+        });
     }
     if world.air_low() {
         return Some("AIR LOW: BACK TO THE BARGE");
@@ -404,6 +473,7 @@ fn payoff_screen(payoff: &Payoff, dives: u32, d: &mut DrawList) {
         Ending::Surfaced => ("SURFACED", HULL_LIGHT, "SOLD AT THE BARGE"),
         Ending::OutOfAir => ("OUT OF AIR", BAG, "HAULED UP, THE HOLD LOST"),
         Ending::HullBreached => ("HULL BREACHED", BAG, "HAULED UP, THE HOLD LOST"),
+        Ending::Blackout => ("BLACKED OUT", BAG, "HAULED UP, THE HOLD LOST"),
     };
     let heading = format!("DIVE {dives}: {title}");
     let seconds = payoff.frames / HZ;

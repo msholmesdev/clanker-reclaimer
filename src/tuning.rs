@@ -20,8 +20,49 @@ pub struct Tuning {
     pub crane: CraneTuning,
     pub airlift: AirliftTuning,
     pub dive: DiveTuning,
+    pub diver: DiverTuning,
     pub salvage: SalvageTuning,
     pub life: crate::life::LifeTuning,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiverTuning {
+    /// Surface litres of air in the diver's full tank.
+    pub tank: f32,
+    /// Litres a second the diver breathes at the surface; times the pressure
+    /// at its depth.
+    pub breathe: f32,
+    /// Meters: deeper, the diver strains.
+    pub limit: f32,
+    /// Points of 100 a second the diver loses for each meter beyond its limit.
+    pub strain: f32,
+    /// Kilograms.
+    pub mass: f32,
+    /// Meters a second squared. The top speed is `thrust / drag`.
+    pub thrust: f32,
+    /// The share of its speed the water takes each second.
+    pub drag: f32,
+    /// Meters: how near the diver rigs, works a bag, hooks and fans.
+    pub reach: f32,
+    /// Cells of silt a second the diver fans away by hand.
+    pub fan: f32,
+    /// Litres a second more the diver breathes while it fans, at the surface;
+    /// times the pressure.
+    pub fan_air: f32,
+    /// Meters from the boat's hose reel within which the diver fills a bag.
+    pub hose: f32,
+    /// Litres a second at the bag's depth the hose fills a bag with.
+    pub hose_rate: f32,
+    /// How many bags the diver carries from the boat, with no sub.
+    pub bags: u32,
+    /// Surface litres a second into the diver's tank at the boat's ladder.
+    pub refill: f32,
+    /// Litres: the sub's lockout chamber, flooded to let the diver out; it
+    /// costs the sub's tank this times the pressure at its depth.
+    pub chamber: f32,
+    /// Meters a second: the sub has to be slower than this to lock out.
+    pub still: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

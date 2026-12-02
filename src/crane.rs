@@ -33,7 +33,12 @@ impl World {
             return self.physics.body(self.relic.id).map(|body| body.pos);
         }
         let in_water = self.relic.fate.is_none() && self.physics.body(self.relic.id).is_some();
-        in_water.then(|| vec2(PULLEY.x, y_of(self.tuning.crane.cable)))
+        in_water.then(|| vec2(PULLEY.x, y_of(self.hook_depth())))
+    }
+
+    /// Meters: how deep the hook hangs at this site, the map's or the tuning's.
+    pub fn hook_depth(&self) -> f32 {
+        self.hook_depth.unwrap_or(self.tuning.crane.cable)
     }
 
     /// Whether the loose relic's middle is near enough the hook to hook it.

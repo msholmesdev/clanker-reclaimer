@@ -80,6 +80,9 @@ pub enum Work {
     Hook,
     /// Clear this cell of silt, by its index in `silt`, while held.
     Airlift(usize),
+    /// Fan this cell of silt away by hand, by its index in `silt`, while held:
+    /// the diver's.
+    Fan(usize),
 }
 
 fn bag_body(pos: Vec2, mass: f32) -> NewBody {
@@ -146,19 +149,32 @@ fn tie(load: &mut Load, point: Vec2, end: &mut End, length: f32) {
 }
 
 impl World {
-    /// What `a` works on now: silt the sub all but touches, or else the nearest
-    /// of a bag within the sub's reach, an attach point a bag can be rigged to,
-    /// the crane's hook, and silt within the airlift's reach.
+    /// What `a` works on now, for the diver while it is out, else the sub: silt
+    /// it all but touches, or else the nearest of a bag within its reach, an
+    /// attach point a bag can be rigged to, the crane's hook, and silt within
+    /// the airlift's reach, or the diver's.
     pub fn work(&self) -> Option<Work> {
-        let sub = self.physics.body(self.sub.id)?.pos;
+        let (sub, radius) = self.player()?;
+        let diver = self.diver_out();
+        let dig = |index| {
+            if diver {
+                Work::Fan(index)
+            } else {
+                Work::Airlift(index)
+            }
+        };
         let touching = (self.silt.iter().enumerate())
             .map(|(index, silt)| (index, distance_to(sub, silt.cell)))
-            .filter(|&(_, distance)| distance <= SUB_RADIUS + DIGGING)
+            .filter(|&(_, distance)| distance <= radius + DIGGING)
             .min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((index, _)) = touching {
-            return Some(Work::Airlift(index));
+            return Some(dig(index));
         }
-        let reach = self.tuning.sub.reach * PX_PER_M;
+        let reach = if diver {
+            self.tuning.diver.reach
+        } else {
+            self.tuning.sub.reach
+        } * PX_PER_M;
         let mut best: Option<(f32, Work)> = None;
         let mut consider = |distance: f32, work: Work, most: f32| {
             if distance <= most && best.is_none_or(|(nearest, _)| distance < nearest) {
@@ -175,14 +191,21 @@ impl World {
                 consider(sub.distance(point), Work::Rig(index), reach);
             }
         }
+        // The hook, until the relic is near enough it to hook, comes after a
+        // bag or a point in reach, so it never stands between a lift and its vent.
         if let Some(hook) = self.hook_point()
             && self.relic_loose()
         {
-            consider(sub.distance(hook), Work::Hook, reach);
+            let behind = if self.hook_in_reach() { 0.0 } else { reach };
+            consider(sub.distance(hook) + behind, Work::Hook, reach + behind);
         }
-        let airlift = self.tuning.airlift.reach * PX_PER_M;
+        let airlift = if diver {
+            reach
+        } else {
+            self.tuning.airlift.reach * PX_PER_M
+        };
         for (index, silt) in self.silt.iter().enumerate() {
-            consider(distance_to(sub, silt.cell), Work::Airlift(index), airlift);
+            consider(distance_to(sub, silt.cell), dig(index), airlift);
         }
         best.map(|(_, work)| work)
     }
@@ -231,7 +254,7 @@ impl World {
     /// covers it, and there is room above it.
     pub fn rig_point(&self, index: usize) -> Option<Vec2> {
         let can = self.relic_loose()
-            && (self.bags.len() as u32) < self.tuning.bag.count
+            && (self.bags.len() as u32) < self.bag_count()
             && self.bags.iter().all(|bag| bag.point != index)
             && !self.covered(index)
             && self.room_above(index);
@@ -241,9 +264,13 @@ impl World {
     /// Why the sub cannot rig an attach point within its reach, if that is all
     /// that stops it: silt over the point, or no room above it.
     pub fn rig_trouble(&self) -> Option<&'static str> {
-        let sub = self.physics.body(self.sub.id)?.pos;
-        let reach = self.tuning.sub.reach * PX_PER_M;
-        if !self.relic_loose() || self.bags.len() as u32 >= self.tuning.bag.count {
+        let (sub, _) = self.player()?;
+        let reach = if self.diver_out() {
+            self.tuning.diver.reach
+        } else {
+            self.tuning.sub.reach
+        } * PX_PER_M;
+        if !self.relic_loose() || self.bags.len() as u32 >= self.bag_count() {
             return None;
         }
         (0..self.relic_form().points.len())
@@ -318,6 +345,12 @@ impl World {
             _ => None,
         };
         let tick = self.tick;
+        // The diver's bags fill down the boat's hose, the sub's from its tank.
+        let hose = if self.diver_out() {
+            Some(self.in_hose_reach())
+        } else {
+            None
+        };
         for index in 0..self.bags.len() {
             let tuning = &self.tuning.bag;
             let bag = &self.bags[index];
@@ -333,9 +366,17 @@ impl World {
                 venting = air > 0.0;
                 air = (air - tuning.vent_rate * pressure * DT).max(0.0);
             } else if worked == Some(index) && input.a {
-                // The bag's air comes out of the sub's tank.
-                let taken = (tuning.fill_rate * pressure * DT).min(self.dive.air);
-                self.dive.air -= taken;
+                let taken = match hose {
+                    // Down the hose from the boat's compressor, if it reaches.
+                    Some(true) => self.tuning.diver.hose_rate * pressure * DT,
+                    Some(false) => 0.0,
+                    // Out of the sub's tank.
+                    None => {
+                        let taken = (tuning.fill_rate * pressure * DT).min(self.dive.air);
+                        self.dive.air -= taken;
+                        taken
+                    }
+                };
                 air += taken;
                 filling = taken > 0.0;
             }

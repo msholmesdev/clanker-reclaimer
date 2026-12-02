@@ -254,7 +254,8 @@ impl World {
         let cruise = tuning.cruise * PX_PER_M;
         let dart = tuning.dart * PX_PER_M;
         let wary = tuning.wary * PX_PER_M;
-        let sub = self.physics.body(self.sub.id).map(|body| body.pos);
+        // They dart from the diver while it is out, else from the sub.
+        let sub = self.player().map(|(pos, _)| pos);
         let room = vec2(
             (self.map.width() * self.map.cell_size().0) as f32,
             (self.map.height() * self.map.cell_size().1) as f32,

@@ -3,7 +3,8 @@
 # to the seabed. An overhang juts from the right wall at 27 to 32 m, over the
 # relic, which lies buried in a mound of silt, `s`; the open shaft is on the
 # left, under the barge. Each `o` is a place small salvage may lie, on a ledge
-# or the seabed.
+# or the seabed. A crevice runs into the overhang's left face at 30 m, a cell
+# high, too narrow for the sub: the diver's, with salvage, `c`, at its end.
 kind air
 kind water
 kind rock solid
@@ -24,6 +25,7 @@ legend R = water + relic
 legend r = water + shaft
 legend o = water + salvage
 legend s = water + silt
+legend c = water + crevice
 ........................................
 ........................................
 ##....................................##
@@ -50,7 +52,7 @@ legend s = water + silt
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~o~~~~~~~~~##
 ##~~~~~~~~~~~~~~~~~~~~~#################
 ##~~~~~~~~~~~~~~~~~~~###################
-##~~~~~~~~~~~~~~~~~~####################
+##~~~~~~~~~~~~~~~~~~~~~~~~c#############
 ##~~~~~~~~~~~~~~~~~~####################
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~##
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~##

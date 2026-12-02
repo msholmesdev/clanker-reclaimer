@@ -98,6 +98,29 @@ pub fn put_sub(world: &mut World, pos: Vec2) {
     world.physics.add(id, reclaimer::sub::body(pos, mass));
 }
 
+/// Moves the diver to `pos`, at rest, into the water if it was not.
+pub fn put_diver(world: &mut World, pos: Vec2) {
+    let (id, mass) = (world.diver.id, world.tuning.diver.mass);
+    world.physics.remove(id);
+    world.physics.add(id, reclaimer::diver::body(pos, mass));
+}
+
+/// The diver's middle.
+pub fn diver_pos(world: &World) -> Vec2 {
+    world
+        .physics
+        .body(world.diver.id)
+        .expect("the diver's body")
+        .pos
+}
+
+/// Takes away every cell of silt.
+pub fn clear_silt(world: &mut World) {
+    for silt in world.silt.drain(..) {
+        world.physics.remove(silt.id);
+    }
+}
+
 /// Moves the relic's middle to `pos`, turned by `angle`, at rest.
 pub fn put_relic(world: &mut World, pos: Vec2, angle: f32) {
     let spin_drag = world.tuning.relic.spin_drag;

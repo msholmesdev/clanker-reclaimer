@@ -12,17 +12,30 @@ use reclaimer::{Event, Tuning, World};
 fn a_dive_lays_its_count_of_salvage_on_the_map_s_places() {
     let tuning = tuning("dive");
     let world = World::new(1, tuning.clone());
-    assert_eq!(world.salvage.len(), tuning.salvage.count as usize);
-    let places: Vec<Vec2> = (world.map.spawns_of("salvage"))
-        .map(|cell| {
-            let rect = world.map.cell_rect(cell);
-            vec2(rect.center().x, rect.bottom())
-        })
-        .collect();
+    let floor_of = |name| -> Vec<Vec2> {
+        (world.map.spawns_of(name))
+            .map(|cell| {
+                let rect = world.map.cell_rect(cell);
+                vec2(rect.center().x, rect.bottom())
+            })
+            .collect()
+    };
+    // Every crevice holds a piece, besides the count on the places.
+    let crevices = floor_of("crevice");
+    assert!(!crevices.is_empty(), "the room has a crevice");
+    assert_eq!(
+        world.salvage.len(),
+        tuning.salvage.count as usize + crevices.len()
+    );
+    for crevice in &crevices {
+        assert!(world.salvage.iter().any(|piece| piece.pos == *crevice));
+    }
+    let mut places = floor_of("salvage");
     assert!(
-        places.len() > world.salvage.len(),
+        places.len() > tuning.salvage.count as usize,
         "every place is always filled"
     );
+    places.extend(crevices);
     for piece in &world.salvage {
         assert!(
             places.contains(&piece.pos),
@@ -111,7 +124,11 @@ fn a_full_hold_leaves_the_salvage_where_it_lies() {
     salvage_on_sub(&mut world, 1);
     drive(&mut world, "wait:30");
     assert_eq!(world.dive.cargo.len(), 1);
-    assert_eq!(world.salvage.len(), world.tuning.salvage.count as usize - 1);
+    let crevices = world.map.spawns_of("crevice").count();
+    assert_eq!(
+        world.salvage.len(),
+        world.tuning.salvage.count as usize + crevices - 1
+    );
     assert!(world.hold_full() && world.touching().is_some());
     assert!(hud_text(&world).contains(&"THE HOLD IS FULL".to_string()));
 }

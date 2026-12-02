@@ -1,5 +1,6 @@
-//! The frame: the room under a camera that follows the sub and the light that
-//! reaches it, then the HUD of `hud`, drawn after the lights so it never dims.
+//! The frame: the room under a camera that follows the sub, or the diver while
+//! it is out, and the light that reaches it, then the HUD of `hud`, drawn after
+//! the lights so it never dims.
 
 use engine::prelude::*;
 use engine::{nearest_step, step_angle};
@@ -7,6 +8,7 @@ use engine::{nearest_step, step_angle};
 use crate::colors::*;
 use crate::crane::PULLEY;
 use crate::dive::{BARGE, y_of};
+use crate::diver::{DIVER_RADIUS, REEL};
 use crate::load::{BAG_RADIUS, Bag, Work};
 use crate::relic::turned;
 use crate::sub::SUB_RADIUS;
@@ -44,10 +46,19 @@ const WAKE: u32 = 4;
 const GLINT_EVERY: u32 = 120;
 const GLINT_FOR: u32 = 8;
 
-/// The top of the canvas in the world: the sub in the middle, kept in the room.
+/// Steps a bubble from the diver's regulator takes to rise out of sight, and
+/// how many there are at once.
+const BREATH_LIFE: u32 = 50;
+const BREATHS: u32 = 3;
+
+/// Steps a turn of the diver's kick takes.
+const KICK: u32 = 10;
+
+/// The top of the canvas in the world: the diver while it is out, else the
+/// sub, in the middle, kept in the room.
 pub fn camera(world: &World) -> Vec2 {
     let room_h = (world.map.height() * world.map.cell_size().1) as f32;
-    let sub_y = (world.physics.body(world.sub.id)).map_or(0.0, |body| body.pos.y);
+    let sub_y = world.player().map_or(0.0, |(pos, _)| pos.y);
     let y = (sub_y - CANVAS_H as f32 / 2.0).clamp(0.0, room_h - CANVAS_H as f32);
     vec2(0.0, (y + 0.5).floor())
 }
@@ -155,7 +166,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let camera = camera(world);
     let room_w = (world.map.width() * world.map.cell_size().0) as f32;
     let room_h = (world.map.height() * world.map.cell_size().1) as f32;
-    let hook_y = y_of(world.tuning.crane.cable);
+    let hook_y = y_of(world.hook_depth());
     let rating_y = y_of(world.tuning.dive.rating);
 
     d.camera(camera);
@@ -202,8 +213,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(BARGE.x + 11.0, BARGE.y - 6.0, 4.0, 3.0), WATER_7);
 
     d.tiles(&world.map).tag("room", 0);
-    let sub_pos = world.physics.body(world.sub.id).map(|body| body.pos);
-    life::draw_kelp(world, d, sub_pos);
+    let player_pos = world.player().map(|(pos, _)| pos);
+    life::draw_kelp(world, d, player_pos);
     for silt in &world.silt {
         d.sprite("silt", silt.cell.pos())
             .frame(silt_frame(silt.left))
@@ -264,8 +275,14 @@ pub fn draw(world: &World, d: &mut DrawList) {
             .circle(*pos, BAG_RADIUS, Color::YELLOW.with_alpha(90));
     }
 
-    if let Some(sub) = sub {
-        // The hose to the bag the sub works, or the airlift's to the silt it clears.
+    let diver = world.physics.body(world.diver.id);
+    if let Some(diver) = diver {
+        draw_diver(world, d, diver.pos, diver.vel);
+    }
+    if let Some((worker, _)) = world.player() {
+        // The hose to the bag the sub or the diver works, or the airlift's to the
+        // silt the sub clears.
+        let sub = PlayerAt { pos: worker };
         match world.work() {
             Some(Work::Bag(index)) => {
                 if let Some((bag, pos)) = bags.iter().find(|(bag, ..)| {
@@ -295,6 +312,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
             }
             _ => {}
         }
+    }
+    if let Some(sub) = sub {
         let speed = sub.vel.length();
         if speed > SPINNING {
             // The wake: bubbles off the propeller that fall behind and rise.
@@ -352,6 +371,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.light(sub.pos, 22.0, scaled(Color::rgb(120, 120, 110), strength))
             .tag("glow", 0);
     }
+    if let Some(diver) = diver {
+        // The diver's torch: a little light around it, so it shows in the dark.
+        let strength = lamp_strength(diver.pos.y);
+        d.light(diver.pos, 26.0, scaled(Color::rgb(170, 160, 140), strength))
+            .tag("torch", 0);
+    }
     for (bag, pos) in &bags {
         let strength = lamp_strength(pos.y);
         d.light(*pos, 14.0, scaled(Color::rgb(110, 90, 90), strength))
@@ -374,4 +399,81 @@ pub fn draw(world: &World, d: &mut DrawList) {
 
     d.camera(vec2(0.0, 0.0));
     hud::draw(world, d, camera);
+}
+
+/// Where the one working is, for the hose and the airlift's line.
+struct PlayerAt {
+    pos: Vec2,
+}
+
+/// The frame of the diver: kicking while it swims, upright while it is still.
+pub fn diver_frame(speed: f32, tick: u32) -> u32 {
+    if speed > SPINNING {
+        (tick / KICK) % 2
+    } else {
+        2
+    }
+}
+
+/// The diver, its hose from the boat's reel and the bubbles of its breath.
+fn draw_diver(world: &World, d: &mut DrawList, pos: Vec2, vel: Vec2) {
+    // The hose: from the reel to the diver while it reaches, else hanging
+    // from the reel toward it, as long as it is.
+    let hose = world.tuning.diver.hose * PX_PER_M;
+    let apart = pos - REEL;
+    let (end, color) = if apart.length() <= hose {
+        (pos, STONE)
+    } else {
+        (REEL + apart / apart.length() * hose, ROCK_LIGHT)
+    };
+    let sag = vec2(0.0, (apart.length().min(hose) * 0.15).min(20.0));
+    let middle = (REEL + end) / 2.0 + sag;
+    d.line(REEL, middle, color).tag("diver_hose", 0);
+    d.line(middle, end, color).tag("diver_hose", 1);
+
+    // Its breath: bubbles off its regulator that rise and wobble.
+    let head = pos + vec2(if world.diver.facing_left { -3.0 } else { 3.0 }, -2.0);
+    for bubble in 0..BREATHS {
+        let age = (world.tick + bubble * BREATH_LIFE / BREATHS) % BREATH_LIFE;
+        let a = age as f32;
+        let wobble = if (age / 6).is_multiple_of(2) {
+            0.0
+        } else {
+            1.0
+        };
+        let at = head + vec2(wobble, -a * 0.4);
+        if at.y > crate::SURFACE_Y {
+            d.rect(Rect::centered(at, 1.0, 1.0), FOAM)
+                .tag("breath", bubble);
+        }
+    }
+
+    // Until its sprite is drawn: a suit, a tank on its back, a head and fins.
+    let frame = diver_frame(vel.length(), world.tick);
+    let side = if world.diver.facing_left { -1.0 } else { 1.0 };
+    let id = world.diver.id;
+    if frame == 2 {
+        d.rect(Rect::centered(pos, 3.0, 7.0), INK).tag("diver", id);
+        d.rect(
+            Rect::centered(pos + vec2(-side * 2.0, 0.0), 2.0, 4.0),
+            HULL_LIGHT,
+        )
+        .tag("diver", id);
+        d.rect(Rect::centered(pos + vec2(0.0, -4.0), 3.0, 2.0), HULL)
+            .tag("diver", id);
+    } else {
+        let fins = if frame == 0 { -1.0 } else { 1.0 };
+        d.rect(Rect::centered(pos, 8.0, 3.0), INK).tag("diver", id);
+        d.rect(
+            Rect::centered(pos + vec2(-side, -2.0), 4.0, 2.0),
+            HULL_LIGHT,
+        )
+        .tag("diver", id);
+        d.rect(Rect::centered(pos + vec2(side * 5.0, -1.0), 2.0, 2.0), HULL)
+            .tag("diver", id);
+        d.rect(Rect::centered(pos + vec2(-side * 5.0, fins), 3.0, 1.0), INK)
+            .tag("diver", id);
+    }
+    d.debug()
+        .circle(pos, DIVER_RADIUS, Color::YELLOW.with_alpha(90));
 }

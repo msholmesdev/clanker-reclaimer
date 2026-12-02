@@ -16,12 +16,12 @@ use crate::load::{Work, distance_to};
 use crate::{Event, PX_PER_M, World};
 
 /// Steps between two puffs of the silt the airlift draws up.
-const PLUME_EVERY: u32 = 6;
+pub(crate) const PLUME_EVERY: u32 = 6;
 
 /// How much faster suction falls away than it builds.
 const FALL: f32 = 3.0;
 
-const PLUME: Emitter = Emitter {
+pub(crate) const PLUME: Emitter = Emitter {
     count: 3,
     life: 40,
     speed: 20.0,
@@ -34,7 +34,7 @@ const PLUME: Emitter = Emitter {
 };
 
 /// A cell's silt as it goes, all at once.
-const CLOUD: Emitter = Emitter {
+pub(crate) const CLOUD: Emitter = Emitter {
     count: 10,
     life: 50,
     speed: 16.0,

@@ -10,9 +10,10 @@ The milestones are in `design.md`. This is where the work stands.
 
 **In hand: M4, the diver, 2026-12-01.** Its first pass is built and tested headless, before a person played M3, at the user's call. Not yet played by a person.
 
-- **The diver** (`src/diver.rs`, `[diver]`, `tests/diver.rs`): a circle body of radius 3 that swims at 3 m/s, quicker to start and stop than the sub. Its own tank of 1200 surface litres, breathed at 2.5 litres a second times the pressure, so it lasts about 2.7 minutes at 20 m; fanning costs 2 litres a second more. Deeper than 35 m it strains, 2 points a second a meter over, and at nothing it blacks out (`Ending::Blackout`). Its tank fills at the barge's ladder. It fills a bag only within 30 m of the barge's hose reel, at 10 litres a second at depth, from the compressor, not a tank. It fans silt at 0.35 cells a second and never scours. `World::player` is whoever the arrows move: `work`, salvage, the camera and the fish all go by it.
-- **From the boat** (`start = "reef"`, `assets/reef.map`): no sub, the diver at the ladder, two bags. The reef's relic lies on a flat at 21 m near under the hook, which hangs at 9 m by the map's `H` (`World::hook_depth`). A plateau on the right is out of the hose's reach and has a crevice. `start` at the ladder climbs aboard and ends the dive.
+- **The diver** (`src/diver.rs`, `[diver]`, `tests/diver.rs`): a circle body of radius 3 that swims at 3 m/s, quicker to start and stop than the sub. Its own tank of 1200 surface litres, breathed at 2.5 litres a second times the pressure, so it lasts about 2.7 minutes at 20 m; fanning costs 2 litres a second more. Deeper than 35 m it strains, 2 points a second a meter over, and at nothing it blacks out (`Ending::Blackout`). Its tank fills at the boat's ladder, at its bow (`diver::LADDER`, within 8 px either side). It fills a bag only within 30 m of the boat's hose reel (`diver::REEL`, on the `boat` sprite's deck), at 10 litres a second at depth, from the compressor, not a tank. It fans silt at 0.35 cells a second and never scours. `World::player` is whoever the arrows move: `work`, salvage, the camera and the fish all go by it.
+- **From the boat** (`start = "reef"`, `assets/reef.map`): no sub, the diver at the ladder, two bags. The reef's relic lies on a flat at 21 m near under the hook, which hangs at 9 m by the map's `H` (`World::hook_depth`). A plateau on the right, its far end past the hose's reach, has a crevice. `start` at the ladder climbs aboard and ends the dive.
 - **From the sub**: `start` with the sub under 0.5 m/s and away from the barge floods the lockout, costing the sub 60 litres times the pressure, and the diver comes out under, behind or over it. `start` at the hatch locks it back in and fills its tank from the sub's. While it is out the sub drifts to a stop and its pilot breathes nothing from it. A crevice a cell high runs into the room's overhang at 30 m with an idol at its end, which the sub cannot reach.
+- **The art** (`assets/art.sprites`, drawn in a session of its own and merged): a `diver` of three frames, two kicks and upright, flipped by the way it faces; a `boat` drawn at the barge's left on the surface in place of the barge drawn in code, its jib ending at the crane's `PULLEY`, its ladder at the bow and its compressor's reel on deck, which `diver::LADDER` and `diver::REEL` sit on; and the dials' icons for the diver's tank and the diver, frames 2 and 3.
 - **The hook no longer steals the vent**: in `work`, the hook ranks behind any bag or point in reach until the relic is near enough to hook. Before, a diver working bags over the hook could not vent them.
 - **The HUD**: the dials grow a row a bar, the diver's air and what it can bear while it is out (dial ids `DIVER_AIR`, `DIVER_HEALTH`), and the depth is the player's. New hints: fan, the hose that does not reach, lock in, the diver straining, the diver's air low, climb aboard.
 - **M4's check from the boat** (`tests/careful_diver.rs`): a careful diver alone, from the reef at seed 1, fans the mound, rigs, fills the bags down the hose, goes up to the ladder to refill when low, lifts slow and level to the hook, hooks the relic as it comes and climbs aboard:
@@ -20,7 +21,7 @@ The milestones are in `design.md`. This is where the work stands.
 | Relic | Aboard, the dive ended | Earned |
 |---|---|---|
 | vase | 1:29 | 700 |
-| tablet | 2:25 | 600 |
+| tablet | 2:27 | 600 |
 | column | 3:07 | 1000 |
 
   The pilot's lessons are the game's: the diver's body shoves the bags, which drag the relic, so it rises over them and works them from just above; the shallow lift is twitchy, so it hooks the relic as it rises past the hook, not after it stops.
@@ -56,8 +57,7 @@ Next:
 1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: do the load's gauges, which have no words on them, read without being told what they are; is digging fun or a chore (the mound is 16 to 20 cells; `airlift.clear`, `gentle`, `ramp`); can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 4200-litre tank.
    Play the diver too, `cargo play` with `start = "reef"` in `tuning.toml`: is swimming at 3 m/s too slow; is the tank (2.7 minutes at 20 m) too short or too long; is the reef's lift fun or only twitchy; does the hose's reach read without a gauge; is waiting for the sub to come to rest before locking out (about 2.5 s of coasting) a chore.
 2. Whatever that play finds. The arc changed on 2026-12-01: a game now starts with a boat and a diver and no sub, the sub is the first big purchase, and the boat sails a top-down chart of sites (`design.md`, "The arc of a game", "The chart and its sites"). M1 to M3 stand as the sub's half.
-3. The art for M4 (a `diver` sprite, a `boat` sprite to replace the barge drawn in code, and the dials' icons for the diver) was drawn in a session of its own on its own branch; merged, `src/view.rs` draws the diver by its sprite instead of rects, the boat by its sprite, and `hud::ICON_DIVER_AIR` and `ICON_DIVER` take its frames 2 and 3. `diver::REEL` and the ladder must line up with the boat sprite.
-4. M5, the chart; M6, the hub and the first act; M7, world generation; M8, outposts and crew.
+3. M5, the chart; M6, the hub and the first act; M7, world generation; M8, outposts and crew.
 
 ## Known wrong or missing
 
@@ -67,7 +67,6 @@ Next:
 - **Rigging is a bag a point, straight up.** No cradles or chains yet, and no re-rig to a shelf: the design's staging with a shelf waits for a world deep enough to need it.
 - **The bank buys nothing.** The hub, the market and upgrades are M6; until then the bank is only a score.
 - **The game starts in the sub**, and the arc wants it to start with a boat and a diver. That changes with M6; until then `start = "dive"` is the default and `reef` is the diver's site, a start of its own.
-- **The diver is drawn as rects** until the art branch is merged, and its dials reuse the sub's icons.
 - **The room's relic lies past the diver's limit** (60 m against 35 m), so the diver cannot fan by it from the sub; its jobs in the room are the crevice and the hook. The design's "fan silt by hand without scouring the relic" from the sub waits for a site whose relic is shallower than the limit.
 - **The diver carries no bag of its own from the sub**: with a sub, the sub's two bags are the bags, and the diver can rig and fill them only within the hose's reach, which the room's relic is not.
 - **The payoff shows the hull at 100% with no sub.**

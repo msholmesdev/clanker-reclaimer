@@ -189,8 +189,6 @@ pub fn draw(world: &World, d: &mut DrawList) {
             .tag("rating", 0);
         x += 6.0;
     }
-    d.line(vec2(96.0, BARGE.y), vec2(96.0, 6.0), RUST_DARK);
-    d.line(vec2(96.0, 6.0), PULLEY, RUST_DARK);
     if let Some(hook) = world.hook_point() {
         d.line(PULLEY, hook, INK).tag("cable", 0);
         let color = if world.hook_in_reach() {
@@ -204,13 +202,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.line(PULLEY, vec2(PULLEY.x, SURFACE_Y - 6.0), INK)
             .tag("cable", 0);
     }
-    d.rect(BARGE, RUST).tag("barge", 0);
-    d.rect(Rect::new(BARGE.x, BARGE.y, BARGE.w, 1.0), RUST_LIGHT);
-    d.rect(
-        Rect::new(BARGE.x + 8.0, BARGE.y - 8.0, 18.0, 8.0),
-        RUST_LIGHT,
-    );
-    d.rect(Rect::new(BARGE.x + 11.0, BARGE.y - 6.0, 4.0, 3.0), WATER_7);
+    // The boat, its waterline on the surface at the barge's left, its jib
+    // ending at the pulley the cable hangs from.
+    d.sprite("boat", vec2(BARGE.x, SURFACE_Y)).tag("barge", 0);
 
     d.tiles(&world.map).tag("room", 0);
     let player_pos = world.player().map(|(pos, _)| pos);
@@ -432,7 +426,14 @@ fn draw_diver(world: &World, d: &mut DrawList, pos: Vec2, vel: Vec2) {
     d.line(middle, end, color).tag("diver_hose", 1);
 
     // Its breath: bubbles off its regulator that rise and wobble.
-    let head = pos + vec2(if world.diver.facing_left { -3.0 } else { 3.0 }, -2.0);
+    let frame = diver_frame(vel.length(), world.tick);
+    let side = if world.diver.facing_left { -1.0 } else { 1.0 };
+    let mouth = if frame == 2 {
+        vec2(2.0, -5.0)
+    } else {
+        vec2(6.0, -1.0)
+    };
+    let head = pos + vec2(side * mouth.x, mouth.y);
     for bubble in 0..BREATHS {
         let age = (world.tick + bubble * BREATH_LIFE / BREATHS) % BREATH_LIFE;
         let a = age as f32;
@@ -448,32 +449,10 @@ fn draw_diver(world: &World, d: &mut DrawList, pos: Vec2, vel: Vec2) {
         }
     }
 
-    // Until its sprite is drawn: a suit, a tank on its back, a head and fins.
-    let frame = diver_frame(vel.length(), world.tick);
-    let side = if world.diver.facing_left { -1.0 } else { 1.0 };
-    let id = world.diver.id;
-    if frame == 2 {
-        d.rect(Rect::centered(pos, 3.0, 7.0), INK).tag("diver", id);
-        d.rect(
-            Rect::centered(pos + vec2(-side * 2.0, 0.0), 2.0, 4.0),
-            HULL_LIGHT,
-        )
-        .tag("diver", id);
-        d.rect(Rect::centered(pos + vec2(0.0, -4.0), 3.0, 2.0), HULL)
-            .tag("diver", id);
-    } else {
-        let fins = if frame == 0 { -1.0 } else { 1.0 };
-        d.rect(Rect::centered(pos, 8.0, 3.0), INK).tag("diver", id);
-        d.rect(
-            Rect::centered(pos + vec2(-side, -2.0), 4.0, 2.0),
-            HULL_LIGHT,
-        )
-        .tag("diver", id);
-        d.rect(Rect::centered(pos + vec2(side * 5.0, -1.0), 2.0, 2.0), HULL)
-            .tag("diver", id);
-        d.rect(Rect::centered(pos + vec2(-side * 5.0, fins), 3.0, 1.0), INK)
-            .tag("diver", id);
-    }
+    d.sprite("diver", pos)
+        .frame(frame)
+        .flip_x(world.diver.facing_left)
+        .tag("diver", world.diver.id);
     d.debug()
         .circle(pos, DIVER_RADIUS, Color::YELLOW.with_alpha(90));
 }

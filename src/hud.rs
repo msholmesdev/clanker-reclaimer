@@ -55,8 +55,8 @@ pub const DIVER_HEALTH: u32 = 8;
 /// and the diver.
 const ICON_AIR: u32 = 0;
 const ICON_HULL: u32 = 1;
-const ICON_DIVER_AIR: u32 = 0;
-const ICON_DIVER: u32 = 1;
+const ICON_DIVER_AIR: u32 = 2;
+const ICON_DIVER: u32 = 3;
 
 /// The dials' panel, its height by its bars.
 fn panel(world: &World) -> Rect {

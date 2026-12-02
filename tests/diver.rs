@@ -8,9 +8,9 @@ use common::{
     clear_silt, dial, diver_pos, drive, hud_text, put_diver, put_sub, tuning, with_relic,
 };
 use engine::prelude::*;
-use reclaimer::dive::y_of;
+use reclaimer::dive::{BARGE, y_of};
 use reclaimer::lift::pressure;
-use reclaimer::{Ending, Event, World, hud};
+use reclaimer::{Ending, Event, World, diver, hud};
 
 /// Open water over the reef's flat, away from the ladder and the mound.
 const REEF_X: f32 = 160.0;
@@ -32,6 +32,20 @@ fn the_reef_starts_with_the_diver_at_the_ladder_and_no_sub() {
     assert!(dial(&world, hud::DIVER_AIR).is_some());
     assert!(dial(&world, hud::DIVER_HEALTH).is_some());
     assert!(dial(&world, hud::AIR).is_none());
+}
+
+#[test]
+fn the_ladder_is_at_the_boat_s_bow_not_all_along_it() {
+    let mut world = reef();
+    let surface = reclaimer::SURFACE_Y + 1.0;
+    put_diver(&mut world, vec2(diver::LADDER.x, surface));
+    assert!(world.at_ladder());
+    // Under the boat's stern, at the surface, there is no ladder to climb.
+    put_diver(&mut world, vec2(BARGE.right() - 4.0, surface));
+    assert!(!world.at_ladder() && !world.docked());
+    // Nor at the ladder's foot well under the water.
+    put_diver(&mut world, vec2(diver::LADDER.x, y_of(3.0)));
+    assert!(!world.at_ladder());
 }
 
 #[test]

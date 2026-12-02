@@ -15,14 +15,14 @@ mod common;
 
 use common::with_relic;
 use engine::prelude::*;
-use reclaimer::{Ending, Event, Fate, PX_PER_M, SURFACE_Y, Work, World};
+use reclaimer::{Ending, Event, Fate, PX_PER_M, SURFACE_Y, Work, World, diver};
 
 /// The ascent the pilot holds, in meters a second.
 const ASCENT: f32 = 0.4;
 
 /// Where the diver waits to climb aboard, at the ladder.
 const LADDER: Vec2 = Vec2 {
-    x: 60.0,
+    x: diver::LADDER.x,
     y: SURFACE_Y + 1.0,
 };
 

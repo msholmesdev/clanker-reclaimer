@@ -20,7 +20,6 @@ use physics::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::airlift::{CLOUD, PLUME, PLUME_EVERY};
-use crate::dive::BARGE;
 use crate::lift::pressure;
 use crate::load::Work;
 use crate::sub::SUB_RADIUS;
@@ -29,8 +28,19 @@ use crate::{Event, PX_PER_M, SURFACE_Y, World, depth_of};
 /// The radius of the diver's body, a circle, in pixels.
 pub const DIVER_RADIUS: f32 = 3.0;
 
-/// The outlet of the compressor's hose reel on the boat's deck, in pixels.
-pub const REEL: Vec2 = Vec2 { x: 56.0, y: 26.0 };
+/// The outlet of the compressor's hose reel on the boat's deck, in pixels: the
+/// middle of the `boat` sprite's reel.
+pub const REEL: Vec2 = Vec2 { x: 86.0, y: 23.0 };
+
+/// The boat's dive ladder where it meets the water, in pixels: the middle of
+/// the `boat` sprite's ladder.
+pub const LADDER: Vec2 = Vec2 {
+    x: 46.5,
+    y: SURFACE_Y,
+};
+
+/// Pixels to either side of the ladder within which the diver is at it.
+pub const LADDER_REACH: f32 = 8.0;
 
 /// Pixels between the diver and the sub's hull within which it locks back in.
 pub const HATCH: f32 = 5.0;
@@ -116,13 +126,13 @@ impl World {
         self.diver_out() && self.diver.air < self.tuning.dive.low_air * self.tuning.diver.tank
     }
 
-    /// Whether the diver is at the boat's ladder: at the surface, under it.
+    /// Whether the diver is at the boat's ladder: at the surface, beside it.
     pub fn at_ladder(&self) -> bool {
         let Some(diver) = self.physics.body(self.diver.id) else {
             return false;
         };
-        let under = (BARGE.x..=BARGE.right()).contains(&diver.pos.x);
-        under && depth_of(diver.pos.y) <= self.tuning.dive.dock_depth
+        let beside = (diver.pos.x - LADDER.x).abs() <= LADDER_REACH;
+        beside && depth_of(diver.pos.y) <= self.tuning.dive.dock_depth
     }
 
     /// Whether the diver is near enough the boat's reel for its hose to reach.

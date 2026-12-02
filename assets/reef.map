@@ -3,8 +3,8 @@
 # top of row 4, as in the room, so the barge sits in the same place. The seabed
 # shelves from a ledge under the barge to a flat at 21 m, where the relic lies
 # buried in silt, `s`, near under the crane, whose hook hangs at 9 m, `H`. On
-# the right a reef plateau at 12 m, out of the hose's reach, has a crevice into
-# its face, `c`. Each `o` is a place small salvage may lie. The diver starts at
+# the right a reef plateau at 12 m, its far end past the hose's reach, has a
+# crevice into its face, `c`. Each `o` is a place small salvage may lie. The diver starts at
 # the barge's ladder, `D`.
 # Its kinds, tiles and scatter are the room's, in `room.map`.
 

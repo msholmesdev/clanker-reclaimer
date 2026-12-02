@@ -37,7 +37,9 @@ Done, each with a test:
 Next:
 
 1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: do the load's gauges, which have no words on them, read without being told what they are; is digging fun or a chore (the mound is 16 to 20 cells; `airlift.clear`, `gentle`, `ramp`); can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 4200-litre tank.
-2. Whatever that play finds, then M4, world generation.
+2. Whatever that play finds.
+3. M3b, the diver (`design.md`, "Diver", chosen 2026-12-01; pillar 2 amended for it). The play in step 1 should say what the diver is for: if the vase's scouring, the hook or the column's level are the pain, they are the diver's first jobs. A first pass: `src/diver.rs` and `[diver]`, a diver sprite, the diver's air in the HUD's dials, the diver's verbs in `World::work`, `start` to lock out and in, a gap in `assets/room.map` with salvage only the diver can reach, `tests/diver.rs`, and the careful pilot fanning silt by the relic as the diver.
+4. Then M4, world generation.
 
 ## Known wrong or missing
 

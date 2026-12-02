@@ -1,6 +1,6 @@
 # Submarine Salvage Game: Design Direction
 
-Working title: Reclaimer · Status: pre-prototype · Last updated: 2026-11-29
+Working title: Reclaimer · Status: pre-prototype · Last updated: 2026-12-01
 
 ## Pitch
 
@@ -16,7 +16,7 @@ Inspirations:
 ## Pillars
 
 1. **Salvage is the skill.** The dig (excavate, rig, lift) is the test of player skill. It takes the place combat would have.
-2. **The player is always in the sub.** Nothing explores on the player's behalf. Discovery and danger are hands-on.
+2. **The sub is home.** The player leaves it only as its diver, on a short leash of air and depth, and the sub is always the way out. Nothing explores on the player's behalf. Discovery and danger are hands-on. (Amended 2026-12-01; it was "the player is always in the sub".)
 3. **Deeper is the progression.** Depth means harder, darker and more valuable. Upgrades unlock depth bands; there are no explicit locks.
 4. **The environment is the danger.** Pressure, darkness, currents, collapses and running out of air. Creatures are hazards to avoid, never enemies to fight.
 5. **Small scope, layered.** Each system has to be fun by itself before the next one is added.
@@ -50,6 +50,26 @@ Small salvage should be quick. Elaborate lifts are reserved for a few major reli
 - **Constraints:** air/power, hull depth rating, cargo space. These three dials create the "one more or head back" decision.
 - **Modular hull:** the sub has module slots. Larger hull classes have more slots. Upgrading, customizing and (later) crewing the sub are one system.
 - **Upgrades change what you can do,** not only stats. Examples: bigger air tanks, compressor, extra manipulator arm, stronger cable, sturdier airlift, drone for tight caves, decoy flare for territorial creatures.
+
+### Diver
+
+The sub has a lockout chamber, and its pilot can leave it as a diver. The diver goes where the sub cannot and does fine work by hand, but has no hull, little air and a shallow limit, so the sub stays the base, the heavy tool and the way home. If the diver could do everything the sub does, the sub would only be a taxi, so the two split the work:
+
+| The diver can | The diver cannot |
+|---|---|
+| Fit into crevices and caves too narrow for the sub: salvage in gaps, a relic in a cave | Run the airlift; that is the sub's heavy tool |
+| Fan silt by hand: slow and costs the diver's air, but never scours the relic | Carry more than one bag, or put much air in one |
+| Rig an attach point and hook the crane by hand | Go deeper than its own limit, well short of the sub's hull rating |
+
+- **Air:** the diver has its own tank, in surface litres like the rest. Breathing costs `breath × P(depth)`, so a tank lasts half as long at 10 m as at the surface. Every number is air, not oxygen: the diver breathes air.
+- **The lockout:** flooding the chamber at depth to let the diver out costs the sub `chamber × P(depth)` litres, so leaving the sub deep is dear and where to park it is a choice.
+- **Refill:** the diver's tank is filled from the sub's when it locks back in. Every breath the diver takes is air not put in a bag: the "one more or head back" decision with a second dial.
+- **Depth:** below `diver.limit` the diver strains as the hull does past its rating.
+- **The parked sub** holds station and drifts slowly; currents (M4) make leaving it a risk.
+- **Feel:** a small circle body, quicker to start and stop than the sub and slower at top speed, kicking its fins and trailing bubbles from its regulator. Fish dart from the diver as they do from the sub, and it can hide in the kelp. The camera follows the diver, with an arrow to the sub while the sub is off the screen.
+- **Controls:** `start` with the sub slow and away from the barge locks the diver out; `start` with the diver at the sub's hatch locks it back in. Out, the arrows swim, and `a` and `b` work what is nearest the diver: `a` fans silt, rigs a carried bag or hooks the crane.
+- **Failure:** as the sub's. The diver's air or the diver's strain running out ends the dive and loses the hold.
+- **Later:** decompression stops, a tether that reels the diver home, and the lockout as a module of the modular hull (M5) are out of the first pass.
 
 ### Salvage physics
 
@@ -135,6 +155,10 @@ Added only after the dig loop is proven fun.
 
 **M3: Excavation and rigging depth.** Airlift sediment clearing, multiple bags, awkward relic shapes, staged lifts with the crane.
 
+**M3b: The diver.** After a person has played M3. The lockout, the diver's swimming, its tank and the refill from the sub's, its depth limit, hand-fanning silt, a carried bag, hooking the crane by hand, and salvage in a gap the sub cannot reach.
+
+- Checks: a dive that uses the diver for part of a dig ends with the relic aboard; the diver's air runs out sooner the deeper it is; a lockout deep costs the sub more air than one shallow; fanning next to a fragile relic never scours it; the gap's salvage cannot be reached by the sub.
+
 **M4: World generation.** Sections, depth bands, budgeted placement, landmarks, sonar and darkness.
 
 **M5: Hub and progression.** Shipyard, market, museum, bounties, modular hull.
@@ -149,6 +173,7 @@ Keep these in data files, not code, so difficulty can be adjusted without rebuil
 - Hull depth rating per tier
 - Cargo slots
 - Air tank capacity and compressor rate
+- The diver's tank, breath rate, depth limit, swim speed, fanning rate and the lockout chamber's volume
 - Bag sizes and vent rate
 - Relic wet weight, fragility threshold, value
 - Per-band content budget
@@ -166,5 +191,6 @@ Keep these in data files, not code, so difficulty can be adjusted without rebuil
 - **Crew:** named characters or anonymous hires?
 - **Art direction:** flat-fill pixel art on the 320×180 canvas, chosen 2026-11-30: cool water whose color is the depth, warm sub, relics and lift bags, darkness from the engine's lights. The palette is `assets/palette.txt`.
 - **Audio direction:** not discussed yet.
+- **The diver (2026-12-01):** chosen in outline, with pillar 2 amended to allow it. Open: how deep its limit is against the sub's rating; whether a tether (range on a line instead of air alone) is the default or an upgrade; whether the bends belong in the game at all; and whether the sub should drift while parked before currents exist.
 
 All numbers in this document are placeholders to be tuned in playtesting.

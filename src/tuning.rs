@@ -47,6 +47,9 @@ pub struct DiverTuning {
     pub reach: f32,
     /// Cells of silt a second the diver fans away by hand.
     pub fan: f32,
+    /// Meters from the fanned cell within which the diver's fanning stirs silt
+    /// too, less to none at `fan_bite`.
+    pub fan_bite: f32,
     /// Litres a second more the diver breathes while it fans, at the surface;
     /// times the pressure.
     pub fan_air: f32,
@@ -176,6 +179,9 @@ pub struct AirliftTuning {
     pub ramp: f32,
     /// Cells of silt cleared a second at full suction.
     pub clear: f32,
+    /// Meters from the nozzle's cell within which the airlift draws silt too,
+    /// all of its pull there and less to none at `bite`.
+    pub bite: f32,
     /// The suction above which clearing next to the relic harms it.
     pub gentle: f32,
     /// Points of condition a second at full suction next to the relic; less

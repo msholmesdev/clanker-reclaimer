@@ -12,7 +12,7 @@ use crate::diver::{DIVER_RADIUS, REEL};
 use crate::load::{BAG_RADIUS, Bag, Work};
 use crate::relic::turned;
 use crate::sub::SUB_RADIUS;
-use crate::{PX_PER_M, SURFACE_Y, World, hud, life, salvage, sea};
+use crate::{PX_PER_M, SURFACE_Y, World, airlift, hud, life, salvage, sea};
 
 /// The steps of the relic's sprite, as its `rotsprite` line has them.
 const RELIC_STEPS: u32 = 32;
@@ -102,7 +102,7 @@ pub fn bag_quiver(bag: &Bag, tick: u32) -> i32 {
 }
 
 /// A point of the sub's sprite, from its origin facing right, in the world.
-fn on_sub(pos: Vec2, facing_left: bool, at: Vec2) -> Vec2 {
+pub(crate) fn on_sub(pos: Vec2, facing_left: bool, at: Vec2) -> Vec2 {
     let x = if facing_left { -1.0 - at.x } else { at.x };
     pos + vec2(x, at.y)
 }
@@ -148,17 +148,6 @@ fn beam(world: &World, d: &mut DrawList, pos: Vec2) {
         }
         // Nothing, in the normal blend, to end the run.
         d.rect(Rect::new(lens.x, lens.y, 0.0, 0.0), FOAM.with_alpha(0));
-    }
-}
-
-/// The frame of a cell of silt by how much of it is left: dense, loose, thin.
-fn silt_frame(left: f32) -> u32 {
-    if left > 0.66 {
-        0
-    } else if left > 0.33 {
-        1
-    } else {
-        2
     }
 }
 
@@ -209,11 +198,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.tiles(&world.map).tag("room", 0);
     let player_pos = world.player().map(|(pos, _)| pos);
     life::draw_kelp(world, d, player_pos);
-    for silt in &world.silt {
-        d.sprite("silt", silt.cell.pos())
-            .frame(silt_frame(silt.left))
-            .tag("silt", silt.id);
-    }
+    airlift::draw_silt(world, d);
 
     for piece in &world.salvage {
         let glint = (world.tick + piece.id * 37) % GLINT_EVERY < GLINT_FOR;
@@ -298,12 +283,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     }
                 }
             }
-            Some(Work::Airlift(index)) if world.airlift.suction > 0.0 => {
-                if let Some(silt) = world.silt.get(index) {
-                    d.line(sub.pos, silt.cell.center(), SILT_LIGHT)
-                        .tag("airlift", 0);
-                }
-            }
+            Some(Work::Airlift(_)) => airlift::draw_airlift(world, d, sub.pos),
+            Some(Work::Fan(_)) => airlift::draw_fanning(world, d),
             _ => {}
         }
     }
@@ -364,6 +345,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
         .tag("lamp", 0);
         d.light(sub.pos, 22.0, scaled(Color::rgb(120, 120, 110), strength))
             .tag("glow", 0);
+    }
+    if let Some(nozzle) = airlift::working_nozzle(world) {
+        // The airlift's work light, on the silt it draws.
+        let strength = lamp_strength(nozzle.y);
+        d.light(nozzle, 20.0, scaled(Color::rgb(200, 180, 140), strength))
+            .tag("work_light", 0);
     }
     if let Some(diver) = diver {
         // The diver's torch: a little light around it, so it shows in the dark.

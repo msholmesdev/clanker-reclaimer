@@ -134,11 +134,15 @@ fn beside(world: &World, index: usize) -> Vec2 {
     pos + vec2(side(world, bag.point) * 18.0, 4.0)
 }
 
-/// The next cell of silt to clear: the top one of those over the relic, beside
-/// it, and on its way left.
-fn dig_target(world: &World) -> Option<(usize, Rect)> {
+/// The silt to clear: over the relic, beside it, and on its way left.
+fn dig_area(world: &World) -> Option<Rect> {
     let relic = world.relic_rect()?;
-    let area = Rect::new(relic.x - 40.0, relic.y - 30.0, relic.w + 56.0, 60.0);
+    Some(Rect::new(relic.x - 40.0, relic.y - 30.0, relic.w + 56.0, 60.0))
+}
+
+/// The next cell of silt to fly to: the top one of the dig.
+fn dig_target(world: &World) -> Option<(usize, Rect)> {
+    let area = dig_area(world)?;
     (world.silt.iter().enumerate())
         .filter(|(_, silt)| silt.cell.overlaps(area))
         .map(|(index, silt)| (index, silt.cell))
@@ -185,6 +189,18 @@ impl Pilot {
                     self.phase = Phase::Rig(0);
                     return Input::NONE;
                 };
+                // Silt of the dig in the airlift's reach: hold still and draw it
+                // off, pulsed where it touches the relic.
+                if let (Some(Work::Airlift(worked)), Some(area)) = (world.work(), dig_area(world))
+                    && world.silt[worked].cell.overlaps(area)
+                {
+                    let tuning = &world.tuning.airlift;
+                    let gentle = world.airlift.suction + tuning.ramp * DT <= tuning.gentle;
+                    return Input {
+                        a: !world.next_to_relic(world.silt[worked].cell) || gentle,
+                        ..fly(world, sub, 20.0)
+                    };
+                }
                 let hover = vec2(cell.center().x, cell.y - SUB_RADIUS - 5.0);
                 let there = sub.distance(hover) < 2.5 && world.work() == Some(Work::Airlift(index));
                 // Between cells, over the relic, clear of its top.

@@ -2,6 +2,23 @@
 
 The milestones are in `design.md`. This is where the work stands.
 
+## Status, 2026-12-02
+
+**Digging reworked, 2026-12-02**, at the user's word that it was a chore and plain to look at. The careful pilot spent 55 s of a 4:30 dive pulsing the airlift cell by cell, because the gentle zone (`airlift.near`, 1.5 m) took in 13 of the tablet's 16 cells; the silt was flat grey squares and the airlift a line.
+
+- **The pull** (`src/airlift.rs`): the airlift draws silt off the cell its nozzle is on and every cell within `airlift.bite` (2.5 m), all of its pull there and less out to none, so holding it over the mound eats a swath and a parked sub clears every cell in reach without moving. `clear` is 2 cells a second. Scouring is by the pull a cell next to the relic feels, so from a cell out (0.47 of the pull) the touching layer can be drawn off at full suction without harm; only silt the nozzle is on that touches the relic needs pulsing. `near` is 0.8 m: the touching layer only, the row over the relic and the cells beside it. The diver's fanning stirs the cells round its hand the same way (`diver.fan_bite`, 1.8 m), at 0.5 cells a second.
+- **The look**: silt is a five-frame sprite from its foot (buried, surface, rounded left, right, and both), picked by what is open round it (`airlift::silt_frame`), and a surface cell sinks a row each seventh drawn off (`airlift::sunk`, by `.stretch`). The airlift is a sagging hose from the sub's arm to a nozzle on the silt, with lumps of silt going up it, grains drawn into the nozzle from every cell it pulls, a work light on the dig, a discharge puffing from the stern, and a cell that goes leaves a cloud of murk. Scouring throws chips of stone. Fanning swirls grains up off the cells stirred.
+- **The careful pilot** digs as a person would: parked, it holds the airlift on whatever cell of the dig is in reach, pulsing only on silt touching the relic, and flies only when nothing is in reach. The tablet's dig is 17 s, from 55.
+- **The tank** is 3800 litres, from 4200: the shorter dig saved about 500, and the vase came home with 63%, past the "no pressure" bound.
+
+| Relic | Sub: aboard and docked | Air left | Hull left | Earned | Diver alone: aboard |
+|---|---|---|---|---|---|
+| tablet | 3:52 | 35% | 75% | 660 | 2:00 |
+| column | 4:07 | 19% | 76% | 1150 | 2:36 |
+| vase | 3:37 | 59% | 51% | 760 | 1:21 |
+
+The tablet's earnings fell from 750 for salvage the quicker route passes; the relic is paid whole. Tested headless (`tests/airlift.rs`, `tests/diver.rs`) and seen in close frames of the careful dives; not yet played by a person.
+
 ## Status, 2026-12-01
 
 **M1, the lift prototype, and M2, the dive loop: built and tested headless; not yet played by a person**, so "fun for ten minutes" is still not answered.
@@ -54,7 +71,7 @@ Done, each with a test:
 
 Next:
 
-1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: do the load's gauges, which have no words on them, read without being told what they are; is digging fun or a chore (the mound is 16 to 20 cells; `airlift.clear`, `gentle`, `ramp`); can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 4200-litre tank.
+1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: do the load's gauges, which have no words on them, read without being told what they are; is digging fun now (`airlift.bite`, `clear`, `near`, `gentle`, `ramp`): does the swath feel good, is pulsing the touching layer a skill or still a chore, and is drawing it off from a cell out found without being told; can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 3800-litre tank.
    Play the diver too, `cargo play` with `start = "reef"` in `tuning.toml`: is swimming at 3 m/s too slow; is the tank (2.7 minutes at 20 m) too short or too long; is the reef's lift fun or only twitchy; does the hose's reach read without a gauge; is waiting for the sub to come to rest before locking out (about 2.5 s of coasting) a chore.
 2. Whatever that play finds. The arc changed on 2026-12-01: a game now starts with a boat and a diver and no sub, the sub is the first big purchase, and the boat sails a top-down chart of sites (`design.md`, "The arc of a game", "The chart and its sites"). M1 to M3 stand as the sub's half.
 3. M5, the chart; M6, the hub and the first act; M7, world generation; M8, outposts and crew.
@@ -72,7 +89,10 @@ Next:
 - **The payoff shows the hull at 100% with no sub.**
 - **The diver collides with bags and the relic and shoves them.** True to the water, but a careless swimmer can drag a lift off the hook's line; play will say if it is fun or a nuisance.
 - **Hitting rock does not harm the hull**; only depth does.
-- **Deep salvage and silt are hard to see.** Below the sunlit band they show only in the lamp. A glint drawn after the lights, or sonar (M7), would help.
+- **The pull's share a cell out, 0.47, sits just under `gentle`, 0.5.** Drawing the touching layer off from a cell out depends on it: a longer `bite` or a lower `gentle` makes it scour.
+- **A cell is drawn sunk but its body stays whole** till it goes, so the sub and bags meet the silt a few pixels above where it is drawn.
+- **When the cell out goes, the nozzle moves onto the touching cell at full suction**, and a player still holding scours it. Meant as the moment to ease off; play will say if it reads.
+- **Deep salvage and silt are hard to see.** Below the sunlit band they show only in the lamp, though the airlift's work light now lights the dig. A glint drawn after the lights, or sonar (M7), would help.
 - **The HUD's gauges have no numbers but the depth.** The lift in kilograms, the rate in meters a second, the tilt in degrees and the bags left aboard are no longer written anywhere; `World::readout` still has them. The load's gauges may cover what is beside the relic, and go to its left only at the canvas's right edge.
 - **A bag's body is its full size.** It is drawn smaller when it holds less, so a limp bag stops a few pixels short of rock.
 - **The lamp's beam is not shadowed.** Its wedges are drawn under the rock, so they never light it, but a wedge goes on past a wall into the water beyond it; the lamp's light itself is shadowed.

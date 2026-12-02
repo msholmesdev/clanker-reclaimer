@@ -51,14 +51,15 @@ safe_rate = 1.0          # m/s: a relic that comes aboard faster is knocked
 [airlift]
 reach = 3.0              # m from the sub's middle to the silt it clears
 ramp = 1.5               # suction gained a second while Z is held; full at 1
-clear = 1.5              # cells of silt a second at full suction
+clear = 2.0              # cells of silt a second at full suction
+bite = 2.5               # m from the nozzle's cell the pull reaches, falling to none
 gentle = 0.5             # suction above which silt next to the relic is cleared roughly
 harm = 30.0              # condition lost a second at full suction next to the relic
-near = 1.5               # m: silt this near the relic is next to it
+near = 0.8               # m: silt this near the relic is next to it: the cells touching it
 air = 10.0               # litres a second from the tank at full suction
 
 [dive]
-tank = 4200.0            # surface litres of air; the lift bag fills from it too
+tank = 3800.0            # surface litres of air; the lift bag fills from it too
 breathe = 5.0            # litres a second, always
 motor = 3.0              # litres a second more while the sub thrusts
 low_air = 0.25           # the share of the tank under which the air reads low
@@ -76,7 +77,8 @@ mass = 80.0              # kg
 thrust = 9.0             # m/s²; its top speed is thrust / drag
 drag = 3.0               # a second
 reach = 3.0              # m: how near the diver rigs, works a bag, hooks and fans
-fan = 0.35               # cells of silt a second, fanned by hand
+fan = 0.5                # cells of silt a second, fanned by hand
+fan_bite = 1.8           # m from the fanned cell the stir reaches, falling to none
 fan_air = 2.0            # litres a second more while fanning; times the pressure
 hose = 30.0              # m from the boat's hose reel within which a bag fills
 hose_rate = 10.0         # litres a second at the bag's depth

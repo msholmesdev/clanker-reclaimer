@@ -242,34 +242,56 @@ mmHHHHmm
 ..mmmm..
 .mmmmmm.
 
-# Silt, a cell of 8 that the airlift clears: dense, loose, then thin.
+# Silt, a cell of 8 that the airlift clears, drawn from its foot so that it
+# sinks as it is drawn off. Frames: buried under more silt; a surface, its crest
+# lit; a surface rounded off at its left, at its right, and at both. Packed
+# darker toward its foot.
 sprite silt
-sTssssTs
-ssssssss
-sssSssss
-ssssssSs
-sSssssss
-sssssSss
+origin 0 8
 ssSsssss
-SsssssSs
+sssssSss
+sSssssss
+ssssSsss
+ssSsssSs
+Ssssssss
+sssSssSs
+SsSsssSS
 
-.Ts..sT.
-ssss.sss
-s.sSss.s
-ssss.sSs
-.Sssssss
-ss.ssS.s
-ssSs.sss
-SsssssSs
+TTT.TTTT
+sTTTsTTs
+ssssssTs
+sSssssss
+ssssSsss
+ssSsssSs
+Ssssssss
+SsSssSsS
 
-........
-..s.....
-.....s..
-.s...T..
-...s...s
-.s..S...
-ss.s.s.s
-SssssSsS
+....TTTT
+..TTsTTs
+.Tssssss
+.sssSsss
+Tsssssss
+sssSssSs
+Ssssssss
+SsSssSsS
+
+TTTT....
+TTsTsS..
+ssssssS.
+sSsssSS.
+ssssssSS
+ssSsssss
+Ssssssss
+SsSssSsS
+
+..TTTT..
+.TTsTTS.
+TssssssS
+ssSsssss
+sssssSss
+ssSsssSs
+Ssssssss
+SsSssSsS
 
 # Small salvage, which the sub takes by touch. Each lies with its origin on the
 # floor under its middle, and glints in its second frame.

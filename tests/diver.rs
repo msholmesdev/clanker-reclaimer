@@ -10,7 +10,7 @@ use common::{
 use engine::prelude::*;
 use reclaimer::dive::{BARGE, y_of};
 use reclaimer::lift::pressure;
-use reclaimer::{Ending, Event, World, diver, hud};
+use reclaimer::{Ending, Event, Work, World, diver, hud};
 
 /// Open water over the reef's flat, away from the ladder and the mound.
 const REEF_X: f32 = 160.0;
@@ -316,4 +316,30 @@ fn the_crevice_s_salvage_is_the_diver_s_alone() {
         }),
         "{events:?}"
     );
+}
+
+#[test]
+fn fanning_stirs_the_silt_round_the_hand_too_less_farther_out() {
+    let mut world = World::new(1, with_relic("reef", "vase"));
+    // A surface cell of the mound with silt beside it.
+    let (index, cell) = (world.silt.iter().enumerate())
+        .find(|(_, silt)| {
+            let beside = silt.cell.center() + vec2(8.0, 0.0);
+            reclaimer::airlift::silt_frame(&world, silt) != 0
+                && world.silt.iter().any(|other| other.cell.center() == beside)
+        })
+        .map(|(index, silt)| (index, silt.cell))
+        .expect("a surface cell with silt beside it");
+    let beside = cell.center() + vec2(8.0, 0.0);
+    put_diver(&mut world, vec2(cell.center().x, cell.y - 4.0));
+    assert_eq!(world.work(), Some(Work::Fan(index)));
+    drive(&mut world, "a:30");
+    let left = |at: Vec2| {
+        (world.silt.iter())
+            .find(|silt| silt.cell.center() == at)
+            .map_or(0.0, |silt| silt.left)
+    };
+    let (fanned, stirred) = (left(cell.center()), left(beside));
+    assert!(fanned < stirred && stirred < 1.0, "{fanned} fanned, {stirred} beside");
+    assert_eq!(world.relic.condition, 100.0);
 }

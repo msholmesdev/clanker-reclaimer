@@ -19,7 +19,7 @@ use engine::prelude::*;
 use physics::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::airlift::{CLOUD, PLUME, PLUME_EVERY};
+use crate::airlift::{PLUME, PLUME_EVERY, nozzle};
 use crate::lift::pressure;
 use crate::load::Work;
 use crate::sub::SUB_RADIUS;
@@ -267,20 +267,12 @@ impl World {
             return;
         }
         self.diver.fanning = true;
-        let cell = self.silt[index].cell;
         if self.tick.is_multiple_of(PLUME_EVERY) {
             self.bursts
-                .push(Burst::new(PLUME, cell.center(), self.tick, 3));
+                .push(Burst::new(PLUME, nozzle(&self.silt[index]), self.tick, 3));
         }
-        let silt = &mut self.silt[index];
-        silt.left -= self.tuning.diver.fan * DT;
-        if silt.left <= 0.0 {
-            let silt = self.silt.remove(index);
-            self.physics.remove(silt.id);
-            self.bursts
-                .push(Burst::new(CLOUD, cell.center(), self.tick, 4));
-            events.push(Event::Cleared);
-        }
+        let pulls = self.pulls(index, self.tuning.diver.fan_bite);
+        self.draw_off(&pulls, self.tuning.diver.fan * DT, events);
     }
 
     /// The diver's part of a step, after the physics: its breath, more while it

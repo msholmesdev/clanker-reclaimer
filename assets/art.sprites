@@ -405,3 +405,125 @@ NNNNNNN
 ..NNN..
 .NNNNN.
 NNNNNNN
+
+# The sea's life, in src/life.rs, all for show. The fish face right, their
+# origin their middle, and beat their tails in two frames: a minnow in the
+# sunlit water, teal and silver; a striper under it, green and banded; and a
+# lantern in the deep, whose lure the game lights after the dark.
+sprite minnow
+origin 3 1
+shade topleft
+outline ramp k
+5.666.
+.6ww6k
+5.66..
+
+..666.
+56ww6k
+..66..
+
+sprite striper
+origin 4 2
+shade topleft
+outline ramp k
+L..gggg..
+.LLGLLGkL
+.LLGLLGLL
+L..LLLL..
+
+...gggg..
+LLLGLLGkL
+LLLGLLGLL
+...LLLL..
+
+sprite lantern
+origin 3 2
+shade topleft
+outline ramp k
+.....Rc
+R.RRRR.
+.RRRRwR
+R.RRRR.
+
+.....Rc
+..RRRR.
+RRRRRwR
+..RRRR.
+
+# A jellyfish, its middle its bell's: open, shut, then opening.
+sprite jelly
+origin 3 2
+shade topleft
+..777..
+.7w7777
+7777777
+7.c.c.7
+.c.c.c.
+.c..c..
+c...c..
+
+.......
+..777..
+.7w777.
+.77777.
+..ccc..
+..c.c..
+..c.c..
+
+.......
+.77777.
+7w77777
+7.c.c.7
+..c.c..
+.c..c..
+.c...c.
+
+# A frond of kelp, on its stalk at its origin, reaching right; the game flips
+# every other one.
+sprite frond
+origin 0 2
+shade topleft
+outline ramp k
+..ggL
+.ggg.
+gg...
+
+# Small plants on the tops of rock, scattered by the map: sea grass, an
+# anemone, tube sponges and a sprout of kelp.
+sprite weed
+shade topleft
+........
+.g......
+.g...g..
+.gg..g..
+..g.gg.g
+..g.g..g
+.gg.g.gg
+.GgGgGgG
+
+........
+........
+...c..c.
+.c.6.c6.
+..6.6.6.
+...666..
+...666..
+..6666..
+
+........
+........
+..T.....
+.sT..T..
+.ss..s..
+.ss.sT..
+.sssss..
+Sssssss.
+
+........
+........
+........
+.....L..
+..L..g..
+..g.gg..
+.gg.g.L.
+.gggggg.

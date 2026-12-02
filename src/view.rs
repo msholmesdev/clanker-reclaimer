@@ -10,7 +10,7 @@ use crate::dive::{BARGE, y_of};
 use crate::load::{BAG_RADIUS, Bag, Work};
 use crate::relic::turned;
 use crate::sub::SUB_RADIUS;
-use crate::{PX_PER_M, SURFACE_Y, World, hud, salvage, sea};
+use crate::{PX_PER_M, SURFACE_Y, World, hud, life, salvage, sea};
 
 /// The steps of the relic's sprite, as its `rotsprite` line has them.
 const RELIC_STEPS: u32 = 32;
@@ -202,6 +202,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(BARGE.x + 11.0, BARGE.y - 6.0, 4.0, 3.0), WATER_7);
 
     d.tiles(&world.map).tag("room", 0);
+    let sub_pos = world.physics.body(world.sub.id).map(|body| body.pos);
+    life::draw_kelp(world, d, sub_pos);
     for silt in &world.silt {
         d.sprite("silt", silt.cell.pos())
             .frame(silt_frame(silt.left))
@@ -216,6 +218,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 .tag("salvage", piece.id);
         }
     }
+
+    life::draw_swimmers(world, d);
 
     let sub = world.physics.body(world.sub.id);
     let relic = world.physics.body(world.relic.id);
@@ -353,6 +357,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.light(*pos, 14.0, scaled(Color::rgb(110, 90, 90), strength))
             .tag("bag_light", bag.id);
     }
+    life::light_jellies(world, d);
+    life::draw_glints(world, d);
     if let Some(sub) = sub {
         let lens = on_sub(sub.pos, world.sub.facing_left, LENS);
         d.rect(Rect::centered(lens, 1.0, 1.0), FOAM).tag("lens", 0);

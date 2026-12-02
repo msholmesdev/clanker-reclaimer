@@ -12,6 +12,8 @@ The milestones are in `design.md`. This is where the work stands.
 
 **An art pass on the sub and the water, 2026-12-01.** The sub was a small orange pod and the water one dithered gradient whose light was one ambient a frame, with the lamp lighting the sky. Now the sub is a work submersible (a glass dome with its pilot, a sail and a beacon that blinks, a lamp, an arm, skids and a side thruster), its propeller turns while it moves and leaves a wake of bubbles. The sea (`src/sea.rs`) has a deeper sky, a swell with a crest of foam and a band of light under it, rays from the surface that sway and fade, the canyon's far walls behind at half the camera's speed, and snow in two layers, which in the deep shows only in the lamp. The light is the deep's ambient plus one sun light over the surface, so it falls off down the screen; the lamp is dim in the sun and full in the dark, and where it is strong its beam steps the open water lighter in three wedges, under the rock, the relic and the bags. Tested headless (`tests/sea.rs`) and seen in frames of a whole careful dive; not yet seen by a person in the window.
 
+**Life in the sea, 2026-12-01** (`src/life.rs`, `[life]`). Six schools of six fish, minnows in the sunlit water, green stripers under them and lanterns with a glowing lure in the deep, loop round homes in open water; a fish the sub comes within 6 m of darts away, then rejoins its school, and fish swim round rock, so herded over the overhang they hide in its kelp. Kelp grows on the tops of rock shallower than 50 m and away from the dig, sways, and leans from the sub; the map scatters sea grass, anemones and sponges on rock; four jellyfish drift and glow in the deep. None of it is a body, and a test shows a dive with it and without it ends the same. Tested headless (`tests/life.rs`); not yet seen by a person in the window.
+
 M3's own check, since `design.md` names none: a careful dive digs out each kind of relic, rigs it, lifts it level to the hook and has it winched aboard whole, and docks with air and hull to spare. Today the careful pilot (`tests/careful_lift.rs`) does so for all three, from the default room and seed 1:
 
 | Relic | Aboard and docked | Air left | Hull left | Earned |
@@ -50,5 +52,5 @@ Next:
 - **A bag's body is its full size.** It is drawn smaller when it holds less, so a limp bag stops a few pixels short of rock.
 - **The lamp's beam is not shadowed.** Its wedges are drawn under the rock, so they never light it, but a wedge goes on past a wall into the water beyond it; the lamp's light itself is shadowed.
 - **No sound.** Audio direction is still open in `design.md`.
-- **The barge, the crane and the hook are drawn in code**, as rects and lines, not sprites. The art is otherwise thin too: the rock is one tile, the `kelp` ramp is not drawn, and the relics go grey in the deep light.
+- **The barge, the crane and the hook are drawn in code**, as rects and lines, not sprites. The art is otherwise thin too: the rock is one tile and the relics go grey in the deep light.
 - `Cargo.toml` pins the engine's commit for CI; it was not checked that the pinned commit builds this game.

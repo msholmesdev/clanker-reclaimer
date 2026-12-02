@@ -11,6 +11,7 @@ kind rock solid
 tile air .
 tile water .
 autotile rock rock
+scatter water weed 45 down:rock
 
 map room
 cell 8 8

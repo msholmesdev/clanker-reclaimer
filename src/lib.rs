@@ -34,6 +34,7 @@ pub mod colors;
 pub mod crane;
 pub mod dive;
 pub mod hud;
+pub mod life;
 pub mod lift;
 pub mod load;
 pub mod relic;
@@ -165,6 +166,8 @@ pub struct World {
     pub payoff: Option<Payoff>,
     /// Bubbles, for show.
     pub bursts: Vec<Burst>,
+    /// Fish, kelp and jellyfish, for show.
+    pub life: life::Life,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -245,6 +248,7 @@ impl Game for World {
         self.settle_load(aimed, events);
         self.collect(events);
         self.spend(input, &pressed, events);
+        self.swim();
     }
 
     fn draw(&self, d: &mut DrawList) {
@@ -375,6 +379,17 @@ impl Game for World {
             return Err(format!(
                 "the dive goes on with {} litres of air and a hull of {}",
                 dive.air, dive.hull
+            ));
+        }
+        let lost = (self.life.fish.iter()).position(|fish| {
+            !(fish.pos.x.is_finite() && fish.pos.y.is_finite())
+                || !room.contains(fish.pos)
+                || fish.school as usize >= self.life.schools.len()
+        });
+        if let Some(index) = lost {
+            return Err(format!(
+                "fish {index} is at {:?}, out of the room or of its school",
+                self.life.fish[index].pos
             ));
         }
         if let Some(burst) = self.bursts.iter().find(|burst| burst.finished(self.tick)) {

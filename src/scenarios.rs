@@ -15,7 +15,7 @@ use physics::prelude::*;
 
 use crate::dive::{Career, Dive};
 use crate::sub::SUB_RADIUS;
-use crate::{PX_PER_M, ROOM, Relic, Sub, Tuning, World, airlift, relic, salvage, sub};
+use crate::{PX_PER_M, ROOM, Relic, Sub, Tuning, World, airlift, life, relic, salvage, sub};
 
 /// The names `start` may take.
 pub const NAMES: [&str; 3] = ["dive", "shaft", "drop"];
@@ -86,6 +86,11 @@ pub fn build(seed: u64, tuning: Tuning) -> World {
         .collect();
     let salvage = salvage::place(&places, &tuning.salvage, &mut rng, &mut ids);
     let dive = Dive::new(tuning.dive.tank);
+    let mut keep_clear: Vec<Vec2> = (map.spawns_of("silt"))
+        .map(|cell| map.cell_rect(cell).center())
+        .collect();
+    keep_clear.push(relic_pos);
+    let life = life::place(&map, &tuning.life, seed, &keep_clear);
 
     World {
         seed,
@@ -117,6 +122,7 @@ pub fn build(seed: u64, tuning: Tuning) -> World {
         career: Career::default(),
         payoff: None,
         bursts: Vec::new(),
+        life,
         prev_input: Input::NONE,
     }
 }

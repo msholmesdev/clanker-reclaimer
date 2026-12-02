@@ -24,9 +24,12 @@ pub const STONE_LIGHT: Color = Color::hex(0xf2e8d5);
 pub const SILT_DARK: Color = Color::hex(0x6b5a52);
 pub const SILT: Color = Color::hex(0xa18b6c);
 pub const SILT_LIGHT: Color = Color::hex(0xd6c394);
+pub const KELP: Color = Color::hex(0x3c8a4e);
+pub const KELP_LIGHT: Color = Color::hex(0x9ad15c);
+pub const GLOW: Color = Color::hex(0x7df9ff);
 
 /// Every color above, with its name in the palette.
-pub const ALL: [(&str, Color); 21] = [
+pub const ALL: [(&str, Color); 24] = [
     ("ink", INK),
     ("foam", FOAM),
     ("water_2", WATER_2),
@@ -48,4 +51,7 @@ pub const ALL: [(&str, Color); 21] = [
     ("silt_dark", SILT_DARK),
     ("silt", SILT),
     ("silt_light", SILT_LIGHT),
+    ("kelp", KELP),
+    ("kelp_light", KELP_LIGHT),
+    ("glow", GLOW),
 ];

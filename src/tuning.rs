@@ -21,6 +21,7 @@ pub struct Tuning {
     pub airlift: AirliftTuning,
     pub dive: DiveTuning,
     pub salvage: SalvageTuning,
+    pub life: crate::life::LifeTuning,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

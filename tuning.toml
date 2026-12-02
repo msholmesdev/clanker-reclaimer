@@ -75,3 +75,12 @@ kinds = [
     { name = "amphora", value = 20 },
     { name = "idol", value = 45 },
 ]
+
+[life]
+schools = 6              # schools of fish in the room
+school_size = 6          # fish in each school
+cruise = 2.0             # m/s: how fast a fish swims at most
+dart = 7.0               # m/s: how fast it darts from the sub
+wary = 6.0               # m: a fish the sub comes this near darts away
+kelp = 0.45              # the share of the tops of rock that grow kelp
+jellies = 4              # jellyfish in the deep

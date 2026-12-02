@@ -10,13 +10,35 @@ use crate::dive::{BARGE, y_of};
 use crate::load::{BAG_RADIUS, Bag, Work};
 use crate::relic::turned;
 use crate::sub::SUB_RADIUS;
-use crate::{PX_PER_M, SURFACE_Y, World, depth_of, hud, salvage};
+use crate::{PX_PER_M, SURFACE_Y, World, hud, salvage, sea};
 
 /// The steps of the relic's sprite, as its `rotsprite` line has them.
 const RELIC_STEPS: u32 = 32;
 
-/// The depth at which the light is the tuning's `ambient_deep`, in meters.
-const DEEP: f32 = 60.0;
+/// From the sub's origin, facing right: its lamp's lens, its beacon, and its
+/// propeller's hub. Facing left, x is `-1 - x`, as the sprite flips.
+const LENS: Vec2 = Vec2 { x: 10.0, y: 3.0 };
+const BEACON: Vec2 = Vec2 { x: 1.0, y: -6.0 };
+const PROPELLER: Vec2 = Vec2 { x: -11.0, y: 0.0 };
+
+/// The speed, in pixels a second, above which the propeller spins and leaves a
+/// wake, and the steps a turn of it takes.
+const SPINNING: f32 = 3.0;
+const SPIN: u32 = 3;
+
+/// The lamp's strength above which its beam shows in the water.
+const BEAM: f32 = 0.35;
+
+/// How far each wedge of the beam reaches, a share of the lamp's radius.
+const BEAM_STEPS: [f32; 3] = [0.85, 0.5, 0.25];
+
+/// Steps in the beacon's cycle, and how many of them it is lit.
+const BEACON_EVERY: u32 = 90;
+const BEACON_FOR: u32 = 10;
+
+/// Steps a bubble of the wake lives, and how many there are at once.
+const WAKE_LIFE: u32 = 36;
+const WAKE: u32 = 4;
 
 /// Steps in a glint's cycle, and how many of them a piece of salvage glints.
 const GLINT_EVERY: u32 = 120;
@@ -68,6 +90,56 @@ pub fn bag_quiver(bag: &Bag, tick: u32) -> i32 {
     }
 }
 
+/// A point of the sub's sprite, from its origin facing right, in the world.
+fn on_sub(pos: Vec2, facing_left: bool, at: Vec2) -> Vec2 {
+    let x = if facing_left { -1.0 - at.x } else { at.x };
+    pos + vec2(x, at.y)
+}
+
+/// The frame of the sub's sprite: the propeller turns while it moves.
+pub fn sub_frame(speed: f32, tick: u32) -> u32 {
+    if speed > SPINNING {
+        (tick / SPIN) % 2
+    } else {
+        0
+    }
+}
+
+/// How bright the sub's lamp is at world row `y`, 0 to 1: dim where the sun
+/// is bright, so it does not wash out the shallows or light the sky, and full
+/// in the dark.
+pub fn lamp_strength(y: f32) -> f32 {
+    (1.0 - 0.9 * sea::sunlight(y)).clamp(0.0, 1.0)
+}
+
+/// The lamp's beam in the open water, drawn under the room, the relic and
+/// the bags, so it lights only water and they are lit by the lamp alone: nested
+/// wedges, each its own run so each steps the water a shade lighter, brightest
+/// at the lens, which the lamp's own light then fades with distance. Only where
+/// the lamp is strong enough to show.
+fn beam(world: &World, d: &mut DrawList, pos: Vec2) {
+    if lamp_strength(pos.y) <= BEAM {
+        return;
+    }
+    let lens = on_sub(pos, world.sub.facing_left, LENS);
+    let half = world.tuning.sub.lamp_half_angle;
+    let side = if world.sub.facing_left { -1.0 } else { 1.0 };
+    for (i, share) in BEAM_STEPS.iter().enumerate() {
+        let reach = world.tuning.sub.lamp_radius * share;
+        let ray = |angle: f32| {
+            let (sin, cos) = engine::trig::sin_cos(angle);
+            lens + vec2(side * cos, sin) * reach
+        };
+        for (from, to) in [(-half, 0.0), (0.0, half)] {
+            d.triangle(lens, ray(from), ray(to), FOAM)
+                .blend(Blend::Lighter)
+                .tag("beam", i as u32);
+        }
+        // Nothing, in the normal blend, to end the run.
+        d.rect(Rect::new(lens.x, lens.y, 0.0, 0.0), FOAM.with_alpha(0));
+    }
+}
+
 /// The frame of a cell of silt by how much of it is left: dense, loose, thin.
 fn silt_frame(left: f32) -> u32 {
     if left > 0.66 {
@@ -86,14 +158,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let hook_y = y_of(world.tuning.crane.cable);
     let rating_y = y_of(world.tuning.dive.rating);
 
-    d.clear(WATER_3);
     d.camera(camera);
-    d.gradient(Rect::new(0.0, 0.0, room_w, SURFACE_Y), &[FOAM, WATER_7]);
-    d.gradient(
-        Rect::new(0.0, SURFACE_Y, room_w, room_h - SURFACE_Y),
-        &[WATER_6, WATER_5, WATER_4, WATER_3],
-    );
-    d.rect(Rect::new(0.0, SURFACE_Y, room_w, 1.0), FOAM);
+    sea::draw_back(d, camera, vec2(room_w, room_h), world.tick);
+    if let Some(sub) = world.physics.body(world.sub.id) {
+        beam(world, d, sub.pos);
+    }
 
     // How deep the crane's hook hangs: a dotted line across the water.
     let mut x = 18.0;
@@ -222,7 +291,23 @@ pub fn draw(world: &World, d: &mut DrawList) {
             }
             _ => {}
         }
+        let speed = sub.vel.length();
+        if speed > SPINNING {
+            // The wake: bubbles off the propeller that fall behind and rise.
+            let behind = sub.vel / -speed;
+            let hub = on_sub(sub.pos, world.sub.facing_left, PROPELLER);
+            for bubble in 0..WAKE {
+                let age = (world.tick + bubble * WAKE_LIFE / WAKE) % WAKE_LIFE;
+                let a = age as f32;
+                let drift = if bubble % 2 == 0 { 1.0 } else { -1.0 };
+                let at = hub + behind * a * 0.5 + vec2(drift * a * 0.08, -a * 0.25);
+                let color = if age < WAKE_LIFE / 2 { FOAM } else { WATER_7 };
+                d.rect(Rect::centered(at, 1.0, 1.0), color)
+                    .tag("wake", bubble);
+            }
+        }
         d.sprite("sub", sub.pos)
+            .frame(sub_frame(speed, world.tick))
             .flip_x(world.sub.facing_left)
             .tag("sub", sub.id);
         d.debug()
@@ -233,37 +318,52 @@ pub fn draw(world: &World, d: &mut DrawList) {
         burst.draw(d, world.tick);
     }
 
-    // Everything above is lit; the HUD below is not.
-    let deep = (depth_of(camera.y + CANVAS_H as f32 / 2.0) / DEEP).clamp(0.0, 1.0);
-    let dark = world.tuning.water.ambient_deep;
-    let mix = |white: u8, dark: u8| {
-        (f32::from(white) + (f32::from(dark) - f32::from(white)) * deep).round() as u8
+    // Everything above is lit: the deep's ambient, the sun from above, and
+    // the sub's lamp. The lamp's lens and beacon after it shine, and the HUD
+    // after them is not lit.
+    d.lights(world.tuning.water.ambient_deep);
+    sea::light_sun(d, camera, world.tuning.water.ambient_deep);
+    let scaled = |color: Color, by: f32| {
+        let at = |c: u8| (f32::from(c) * by).round() as u8;
+        Color::rgb(at(color.r), at(color.g), at(color.b))
     };
-    d.lights(Color::rgb(
-        mix(255, dark.r),
-        mix(255, dark.g),
-        mix(255, dark.b),
-    ));
     if let Some(sub) = sub {
-        let side = if world.sub.facing_left { -1.0 } else { 1.0 };
         let way = if world.sub.facing_left {
             std::f32::consts::PI
         } else {
             0.0
         };
-        let lamp = sub.pos + vec2(side * 6.0, 2.0);
-        d.light(lamp, world.tuning.sub.lamp_radius, Color::WHITE)
-            .bands(6)
-            .dither()
-            .cone(way, world.tuning.sub.lamp_half_angle)
-            .shadows(&world.map)
-            .tag("lamp", 0);
-        d.light(sub.pos, 20.0, Color::rgb(120, 120, 110))
+        let strength = lamp_strength(sub.pos.y);
+        let lens = on_sub(sub.pos, world.sub.facing_left, LENS);
+        d.light(
+            lens,
+            world.tuning.sub.lamp_radius,
+            scaled(Color::rgb(255, 246, 222), strength),
+        )
+        .bands(6)
+        .dither()
+        .cone(way, world.tuning.sub.lamp_half_angle)
+        .shadows(&world.map)
+        .tag("lamp", 0);
+        d.light(sub.pos, 22.0, scaled(Color::rgb(120, 120, 110), strength))
             .tag("glow", 0);
     }
     for (bag, pos) in &bags {
-        d.light(*pos, 14.0, Color::rgb(110, 90, 90))
+        let strength = lamp_strength(pos.y);
+        d.light(*pos, 14.0, scaled(Color::rgb(110, 90, 90), strength))
             .tag("bag_light", bag.id);
+    }
+    if let Some(sub) = sub {
+        let lens = on_sub(sub.pos, world.sub.facing_left, LENS);
+        d.rect(Rect::centered(lens, 1.0, 1.0), FOAM).tag("lens", 0);
+        if world.tick % BEACON_EVERY < BEACON_FOR {
+            let beacon = on_sub(sub.pos, world.sub.facing_left, BEACON);
+            d.rect(Rect::centered(beacon, 1.0, 1.0), HULL_LIGHT)
+                .tag("beacon", 0);
+            d.circle(beacon, 2.0, HULL_LIGHT.with_alpha(70))
+                .blend(Blend::Add)
+                .tag("beacon", 1);
+        }
     }
 
     d.camera(vec2(0.0, 0.0));

@@ -39,6 +39,7 @@ pub mod load;
 pub mod relic;
 pub mod salvage;
 pub mod scenarios;
+pub mod sea;
 pub mod sub;
 pub mod tuning;
 pub mod view;

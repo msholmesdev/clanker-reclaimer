@@ -50,25 +50,45 @@ rrrrrrrr
 rrRRrrqr
 qrrrrrrR
 
-# The sub, facing right: a round pod, its window and lamp at the front, its
-# propeller behind and skids below. Its body is a circle of radius 7 on its
-# origin.
+# The sub, facing right: a work submersible. Its hull, a glass dome at the front
+# with the pilot in it, a sail with a beacon on top, a lamp and an arm under the
+# dome, skids below, and a propeller behind that spins in two frames: blades
+# broadside, then edge on. Its body is a circle of radius 7 on its origin.
 sprite sub
-origin 9 5
+origin 11 6
 shade topleft
 outline ramp k
-......hhhhhh....
-....hhhhhhhhhh..
-...hhhhhhh7777h.
-q..hhhhhh77w777h
-qqhhhhhhh7ww777h
-qqhhhhhhh777777h
-q..hhhhhhh7777hh
-...hhhhhhhhhhhYw
-....hhhhhhhhhhh.
-.....hhhhhhhhh..
-....QQ.....QQ...
-...QQQQQQQQQQQ..
+part hull
+...........qY.........
+.........hhqhh........
+......hhhhhHhhhhh.....
+....hhhhhhhHhhhqq.....
+..qhhhhhhhhHhhq555q...
+.qqhhqqqhhhHhhq57w5q..
+.qqhhqQqhhhHhhqk7555q.
+.qqhhqqqhhhHhhqk5555q.
+..qhHHHHHHHHHHHq555q..
+...hhhhhhhhhhhhhqqqqQw
+....hhhhhhhhhhhhh.q...
+.....q.......q....qq..
+...QQQQQQQQQQQQQ......
+
+part broadside
+q
+q
+q
+q
+q
+q
+q
+
+part edge
+q
+q
+q
+
+pose hull 0 0 broadside 0 3
+pose hull 0 0 edge 0 5
 
 # The relics, each its kind's name in src/relic.rs, and its body's box with its
 # outline. Each turns with its body, so its origin is its middle.

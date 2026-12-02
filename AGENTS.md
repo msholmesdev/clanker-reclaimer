@@ -1,6 +1,6 @@
 # Reclaimer
 
-A side-view, non-combat submarine salvage game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. `docs/design.md` is the design and its milestones, M1 to M6: build them in order. `docs/plan.md` is the status, what is built, what is next and what is known to be wrong: read it before any code, and bring it up to date before a session ends.
+A side-view, non-combat submarine salvage game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. `docs/design.md` is the design and its milestones, M1 to M8: build them in order. `docs/plan.md` is the status, what is built, what is next and what is known to be wrong: read it before any code, and bring it up to date before a session ends.
 
 ## Tools
 

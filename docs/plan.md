@@ -37,9 +37,11 @@ Done, each with a test:
 Next:
 
 1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: do the load's gauges, which have no words on them, read without being told what they are; is digging fun or a chore (the mound is 16 to 20 cells; `airlift.clear`, `gentle`, `ramp`); can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 4200-litre tank.
-2. Whatever that play finds.
-3. M3b, the diver (`design.md`, "Diver", chosen 2026-12-01; pillar 2 amended for it). The play in step 1 should say what the diver is for: if the vase's scouring, the hook or the column's level are the pain, they are the diver's first jobs. A first pass: `src/diver.rs` and `[diver]`, a diver sprite, the diver's air in the HUD's dials, the diver's verbs in `World::work`, `start` to lock out and in, a gap in `assets/room.map` with salvage only the diver can reach, `tests/diver.rs`, and the careful pilot fanning silt by the relic as the diver.
-4. Then M4, world generation.
+2. Whatever that play finds. The lift has to be fun for the diver's act too, where lifts are small and shallow, so the play should try a light relic lifted from shallow water as well.
+3. M4, the diver (`design.md`, "Diver"). The arc changed on 2026-12-01: a game now starts with a boat and a diver and no sub, the sub is the first big purchase, and the boat sails a top-down chart of sites (`design.md`, "The arc of a game", "The chart and its sites"). M1 to M3 stand as the sub's half. A first pass of M4, in two parts:
+   - From the boat: a shallow site of its own (a map and a scenario), `src/diver.rs` and `[diver]`, a diver sprite, the diver's air in the HUD's dials, the ladder, the boat's hose for filling bags, the diver's verbs in `World::work`, `tests/diver.rs`, and a careful diver who digs out and lifts a small relic alone.
+   - From the sub: `start` to lock out and in, the lockout's cost in air, a gap in `assets/room.map` with salvage only the diver can reach, and the careful pilot fanning silt by the relic as the diver.
+4. M5, the chart; M6, the hub and the first act; M7, world generation; M8, outposts and crew.
 
 ## Known wrong or missing
 
@@ -47,9 +49,10 @@ Next:
 - **The crane's cable pulls on the relic's middle**, so a hooked relic hangs at whatever angle it had and turns only by its knocks. Fine for now: the strain of a tilt is not counted against a hooked column's middle-hung swing beyond its own `max_tilt`.
 - **The pilot, not the game, decides the order of a dig.** A person can dig any way; nothing tells them which cells matter but the hint at a covered point.
 - **Rigging is a bag a point, straight up.** No cradles or chains yet, and no re-rig to a shelf: the design's staging with a shelf waits for a world deep enough to need it.
-- **The bank buys nothing.** The hub, the market and upgrades are M5; until then the bank is only a score.
+- **The bank buys nothing.** The hub, the market and upgrades are M6; until then the bank is only a score.
+- **The game starts in the sub**, and the arc wants it to start with a boat and a diver. That changes with M4 to M6; until then `dive`, `shaft` and `drop` stay the sub's scenarios.
 - **Hitting rock does not harm the hull**; only depth does.
-- **Deep salvage and silt are hard to see.** Below the sunlit band they show only in the lamp. A glint drawn after the lights, or sonar (M4), would help.
+- **Deep salvage and silt are hard to see.** Below the sunlit band they show only in the lamp. A glint drawn after the lights, or sonar (M7), would help.
 - **The HUD's gauges have no numbers but the depth.** The lift in kilograms, the rate in meters a second, the tilt in degrees and the bags left aboard are no longer written anywhere; `World::readout` still has them. The load's gauges may cover what is beside the relic, and go to its left only at the canvas's right edge.
 - **A bag's body is its full size.** It is drawn smaller when it holds less, so a limp bag stops a few pixels short of rock.
 - **The lamp's beam is not shadowed.** Its wedges are drawn under the rock, so they never light it, but a wedge goes on past a wall into the water beyond it; the lamp's light itself is shadowed.

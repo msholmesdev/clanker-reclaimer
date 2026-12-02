@@ -115,6 +115,16 @@ pub fn tilt(angle: f32) -> f32 {
     off.min(std::f32::consts::PI - off)
 }
 
+/// The same with its way: positive with the right end down, from -pi/2 to pi/2.
+pub fn lean(angle: f32) -> f32 {
+    let off = angle.rem_euclid(std::f32::consts::PI);
+    if off > std::f32::consts::FRAC_PI_2 {
+        off - std::f32::consts::PI
+    } else {
+        off
+    }
+}
+
 impl World {
     /// The relic's kind in the tuning. Panics on a kind the tuning lacks, which
     /// `scenarios::build` and the invariants rule out.

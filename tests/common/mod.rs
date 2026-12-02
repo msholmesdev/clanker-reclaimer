@@ -52,6 +52,25 @@ pub fn hud_text(world: &World) -> Vec<String> {
         .collect()
 }
 
+/// The fill of a gauge in the world's frame, its rect and its color, by its id
+/// in `reclaimer::hud`, or `None` while the gauge is not drawn.
+pub fn dial(world: &World, id: u32) -> Option<(Rect, Color)> {
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    list.tagged("dial")
+        .find_map(|command| match (&command.op, command.tag) {
+            (Op::Rect { rect, color }, Some(tag)) if tag.id == id => Some((*rect, *color)),
+            _ => None,
+        })
+}
+
+/// How many commands of the world's frame are tagged `kind`.
+pub fn drawn(world: &World, kind: &str) -> usize {
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    list.tagged(kind).count()
+}
+
 /// Steps a world through a script, and returns the events.
 pub fn drive(world: &mut World, script: &str) -> Vec<Event> {
     let script = Script::parse_inline(script).expect("a valid inline script");

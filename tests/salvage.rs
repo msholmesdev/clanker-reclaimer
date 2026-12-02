@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{drive, hud_text, salvage_on_sub, tuning};
+use common::{drawn, drive, hud_text, salvage_on_sub, tuning};
 use engine::prelude::*;
 use reclaimer::salvage::{SPRITES, worth};
 use reclaimer::{Event, Tuning, World};
@@ -89,7 +89,7 @@ fn the_sub_takes_salvage_it_touches_into_its_hold() {
         value: piece.value,
     };
     assert_eq!(events, [collected]);
-    assert!(hud_text(&world).contains(&"HOLD  1/3".to_string()));
+    assert_eq!((drawn(&world, "held"), drawn(&world, "slot")), (1, 2));
 }
 
 #[test]

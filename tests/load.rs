@@ -3,10 +3,14 @@
 
 mod common;
 
-use common::{bag, drive, hud_text, play, put_sub, relic, rig_all, tuning, with_relic, work_bag};
+use common::{
+    bag, dial, drawn, drive, hud_text, play, put_sub, relic, rig_all, tuning, with_relic, work_bag,
+};
 use engine::prelude::*;
+use reclaimer::colors::{BAG, FOAM, HULL_LIGHT};
 use reclaimer::relic::tilt;
-use reclaimer::{Event, Fate, PX_PER_M, Work, World, depth_of};
+use reclaimer::view::{BAG_FILLS, bag_frame, bag_quiver};
+use reclaimer::{Event, Fate, PX_PER_M, Work, World, depth_of, hud};
 
 /// A world at the shaft with a bag on each of the tablet's points.
 fn rigged() -> World {
@@ -258,4 +262,79 @@ fn a_relic_knocked_to_nothing_is_destroyed_with_its_bags() {
             .count(),
         1
     );
+}
+
+#[test]
+fn the_lift_gauge_reads_the_bags_against_the_weight_and_the_rate_the_rise() {
+    let mut world = rigged();
+    let mark = (hud::GAUGE / hud::OVER).round();
+    let needle = |world: &World| {
+        let (rate, color) = dial(world, hud::RATE).expect("the rate gauge");
+        let (whole, _) = dial(world, hud::CONDITION).expect("the condition");
+        (whole.y - rate.y, color)
+    };
+    let (still, _) = needle(&world);
+
+    // Some air, not enough: the bags' color, under the mark at the weight.
+    fill_evenly(&mut world, 60, 1);
+    let readout = world.readout();
+    assert!(readout.lift < readout.weight);
+    let (lift, color) = dial(&world, hud::LIFT).expect("the lift gauge");
+    assert_eq!(color, BAG);
+    assert!(lift.h > 0.0 && lift.h < mark, "{} of {mark}", lift.h);
+    assert_eq!(needle(&world), (still, FOAM));
+
+    // Enough: caution, at the mark or over it, and the needle up from the middle.
+    for _ in 0..40 {
+        if world.readout().lift >= world.readout().weight {
+            break;
+        }
+        fill_evenly(&mut world, 30, 1);
+    }
+    let (lift, color) = dial(&world, hud::LIFT).expect("the lift gauge");
+    assert_eq!(color, HULL_LIGHT);
+    assert!(lift.h >= mark, "{} of {mark}", lift.h);
+    // A little more, so it is well under way.
+    fill_evenly(&mut world, 60, 1);
+    drive(&mut world, "wait:120");
+    let rate = world.readout().ascent_rate;
+    assert!(rate > 0.1, "it rises at {rate} m/s");
+    assert!(needle(&world).0 > still, "the needle did not rise");
+}
+
+#[test]
+fn a_bag_is_drawn_fuller_as_it_rises_and_limp_once_it_broaches() {
+    let mut world = World::new(1, with_relic("shaft", "vase"));
+    drive(&mut world, "a wait:5");
+    assert_eq!(
+        bag_frame(&world, bag(&world)),
+        0,
+        "an empty bag is a sleeve"
+    );
+    assert_eq!(drawn(&world, "bag"), 1);
+
+    // Filling, it quivers, and the air shows on its way down the hose.
+    work_bag(&mut world, 0, "a", 200);
+    assert!(bag(&world).filling);
+    assert_eq!(drawn(&world, "puff"), 2);
+    let quivers: Vec<i32> = (0..24).map(|tick| bag_quiver(bag(&world), tick)).collect();
+    assert!(quivers.contains(&1) && quivers.contains(&0), "{quivers:?}");
+    let (air, filled) = (bag(&world).air, bag_frame(&world, bag(&world)));
+    assert!(0 < filled && filled < BAG_FILLS, "frame {filled}");
+
+    // Let go, the same air is more litres the higher it is: the bag swells.
+    let mut fullest = filled;
+    let mut events = Vec::new();
+    for _ in 0..3000 {
+        events.extend(drive(&mut world, "wait:1"));
+        if events.contains(&Event::Broached) {
+            break;
+        }
+        let bag = bag(&world);
+        assert!(!bag.filling && bag.air <= air);
+        fullest = fullest.max(bag_frame(&world, bag));
+    }
+    assert!(fullest > filled, "it rose from frame {filled} to {fullest}");
+    assert!(events.contains(&Event::Broached), "{events:?}");
+    assert_eq!(bag_frame(&world, bag(&world)), 0, "a broached bag is limp");
 }

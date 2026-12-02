@@ -2,11 +2,13 @@
 
 The milestones are in `design.md`. This is where the work stands.
 
-## Status, 2026-11-30
+## Status, 2026-12-01
 
 **M1, the lift prototype, and M2, the dive loop: built and tested headless; not yet played by a person**, so "fun for ten minutes" is still not answered.
 
 **In hand: M3, excavation and rigging depth.** Its first pass is built and tested headless, and not yet played by a person either.
+
+**An art pass on the HUD and the bags, 2026-12-01**, from a look at the frames of a whole dive: the HUD was two panels of text over a third of the screen, and the lift, the heart of the game, was read off a line of numbers. Now the HUD is gauges (`src/hud.rs`): the sub's dials are a panel 68 by 31 at the top right, and the load's gauges go with the relic, so the eye stays on the lift. The bags are a sprite of eight frames, an empty sleeve to full, picked by the litres a bag holds now, so a bag swells as it rises; it quivers as it fills, vents or spills, puffs of air run down the hose as it fills, and a slack rope hangs in a bight. Tested headless (`tests/world.rs`, `tests/load.rs`, `tests/relic.rs`, `tests/airlift.rs`, `tests/salvage.rs`); not yet seen by a person in the window.
 
 M3's own check, since `design.md` names none: a careful dive digs out each kind of relic, rigs it, lifts it level to the hook and has it winched aboard whole, and docks with air and hull to spare. Today the careful pilot (`tests/careful_lift.rs`) does so for all three, from the default room and seed 1:
 
@@ -25,12 +27,12 @@ Done, each with a test:
 - **Multiple bags** (`tests/load.rs`): the sub carries `bag.count` bags, one an attach point. The ropes pull on the points and turn the relic: one bag on one end of the tablet stands it on a corner; two filled evenly lift it level. `a` and `b` work the bag nearest the sub.
 - **Staged lifts with the crane** (`tests/crane.rs`): the hook hangs at `crane.cable` (25 m) under the jib. The bags bring the relic to it; `a` at the hook with the relic within `hook_reach` hooks it, the bags come back aboard, and the winch, coming up to speed over two seconds, takes it up at `winch` and swings it aboard. A bag that breaks the surface tips and loses its air (`Broached`), so an unvented lift falls back and is knocked on the seabed.
 - What `a` works on is one function, `World::work`: silt the sub all but touches first, then the nearest of a bag, a bare attach point, the hook and silt in the airlift's reach. The hint says which.
-- HUD: a suction dial; the load panel adds `BAGS n/2`, or `ON THE HOOK`, and `TILT` for a kind that must be kept level. The payoff names the kind.
+- HUD: a bar of suction over the sub, notched at `gentle`; beside the relic the lift against its weight, its rate, its condition, and a level for a kind that must be kept level; the hint reads `ON THE HOOK` once it is hooked. The payoff names the kind.
 - Goals for `sim search` and `sim fuzz`: `dug` and `hooked` beside the others. Fuzz from `dive` (150 runs each kind) and long runs from `shaft` (60 runs of 4000 frames each kind) found no violation; `sim check` of the careful column's replay passes determinism, restore and the per-step checks.
 
 Next:
 
-1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: is digging fun or a chore (the mound is 16 to 20 cells; `airlift.clear`, `gentle`, `ramp`); can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 4200-litre tank.
+1. A person plays it with `cargo play` and tunes `tuning.toml`. Questions to answer: do the load's gauges, which have no words on them, read without being told what they are; is digging fun or a chore (the mound is 16 to 20 cells; `airlift.clear`, `gentle`, `ramp`); can a person keep the column level alone, since one sub works one bag at a time; is the hold at the hook too fiddly (`crane.cable`, `hook_reach`); and the air, now a 4200-litre tank.
 2. Whatever that play finds, then M4, world generation.
 
 ## Known wrong or missing
@@ -42,9 +44,9 @@ Next:
 - **The bank buys nothing.** The hub, the market and upgrades are M5; until then the bank is only a score.
 - **Hitting rock does not harm the hull**; only depth does.
 - **Deep salvage and silt are hard to see.** Below the sunlit band they show only in the lamp. A glint drawn after the lights, or sonar (M4), would help.
-- **The HUD covers the top right**: two panels, eleven or twelve lines now. Fine in this room, which is open on the left; a larger world will want it smaller.
+- **The HUD's gauges have no numbers but the depth.** The lift in kilograms, the rate in meters a second, the tilt in degrees and the bags left aboard are no longer written anywhere; `World::readout` still has them. The load's gauges may cover what is beside the relic, and go to its left only at the canvas's right edge.
 - **A bag's body is its full size.** It is drawn smaller when it holds less, so a limp bag stops a few pixels short of rock.
 - **The light is one ambient a frame**, by the depth of the middle of the screen, not a falloff down the screen.
 - **No sound.** Audio direction is still open in `design.md`.
-- **The bags, the barge and the hook are drawn in code**, as circles and rects, not sprites.
+- **The barge, the crane and the hook are drawn in code**, as rects and lines, not sprites. The art is otherwise thin too: the water is an empty gradient, the rock one tile, the `kelp` ramp is not drawn, the relics go grey in the deep light, and the lamp's cone lights the sky above the waterline.
 - `Cargo.toml` pins the engine's commit for CI; it was not checked that the pinned commit builds this game.

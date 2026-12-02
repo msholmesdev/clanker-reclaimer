@@ -3,8 +3,10 @@
 
 mod common;
 
-use common::{drive, hud_text, play, with_relic, work_bag};
+use common::{dial, drive, play, with_relic, work_bag};
 use engine::prelude::*;
+use reclaimer::colors::BAG;
+use reclaimer::hud;
 use reclaimer::relic::{FORMS, form, tilt};
 use reclaimer::{Tuning, World};
 
@@ -66,8 +68,17 @@ fn a_column_tilted_past_what_it_bears_strains() {
     );
     assert!(world.relic.straining);
     assert!(world.relic.condition < 100.0, "the column did not strain");
-    let text = hud_text(&world);
-    assert!(text.iter().any(|line| line.starts_with("TILT")), "{text:?}");
+    // Its level reads danger, the bubble run to the end the bag holds up.
+    let (bubble, color) = dial(&world, hud::LEVEL).expect("a column's level");
+    let (whole, _) = dial(&world, hud::CONDITION).expect("the condition");
+    assert_eq!(color, BAG);
+    let high = world.relic_form().points[world.bags[0].point].x.signum();
+    let run = bubble.x + bubble.w / 2.0 - (whole.x + whole.w / 2.0);
+    assert!(
+        run * high > 0.0,
+        "the bubble ran {run}, the high end is {high}"
+    );
+    assert!(whole.w < hud::STRIP, "the strain does not show");
 
     // A tablet bears any tilt.
     let mut world = World::new(1, with_relic("shaft", "tablet"));
@@ -75,7 +86,7 @@ fn a_column_tilted_past_what_it_bears_strains() {
     work_bag(&mut world, 0, "a", 600);
     drive(&mut world, "wait:120");
     assert!(!world.relic.straining && world.relic.condition == 100.0);
-    assert!(!hud_text(&world).iter().any(|line| line.starts_with("TILT")));
+    assert!(dial(&world, hud::LEVEL).is_none());
 }
 
 #[test]

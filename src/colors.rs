@@ -5,6 +5,7 @@ use engine::prelude::*;
 
 pub const INK: Color = Color::hex(0x0b1020);
 pub const FOAM: Color = Color::hex(0xeef6f2);
+pub const WATER_2: Color = Color::hex(0x14204a);
 pub const WATER_3: Color = Color::hex(0x1a3464);
 pub const WATER_4: Color = Color::hex(0x1f4f80);
 pub const WATER_5: Color = Color::hex(0x277394);
@@ -19,14 +20,16 @@ pub const RUST_LIGHT: Color = Color::hex(0xe07a52);
 pub const BAG: Color = Color::hex(0xe0527a);
 pub const BAG_LIGHT: Color = Color::hex(0xff9eb0);
 pub const STONE: Color = Color::hex(0xc4b5ad);
+pub const STONE_LIGHT: Color = Color::hex(0xf2e8d5);
 pub const SILT_DARK: Color = Color::hex(0x6b5a52);
 pub const SILT: Color = Color::hex(0xa18b6c);
 pub const SILT_LIGHT: Color = Color::hex(0xd6c394);
 
 /// Every color above, with its name in the palette.
-pub const ALL: [(&str, Color); 19] = [
+pub const ALL: [(&str, Color); 21] = [
     ("ink", INK),
     ("foam", FOAM),
+    ("water_2", WATER_2),
     ("water_3", WATER_3),
     ("water_4", WATER_4),
     ("water_5", WATER_5),
@@ -41,6 +44,7 @@ pub const ALL: [(&str, Color); 19] = [
     ("bag", BAG),
     ("bag_light", BAG_LIGHT),
     ("stone", STONE),
+    ("stone_light", STONE_LIGHT),
     ("silt_dark", SILT_DARK),
     ("silt", SILT),
     ("silt_light", SILT_LIGHT),

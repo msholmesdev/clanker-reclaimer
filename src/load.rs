@@ -62,6 +62,8 @@ pub struct Bag {
     pub point: usize,
     /// Surface litres of air.
     pub air: f32,
+    /// Whether it took air from the sub on the last step.
+    pub filling: bool,
     /// Whether it let air out on the last step, by the valve or over its rim.
     pub venting: bool,
     pub spilling: bool,
@@ -326,6 +328,7 @@ impl World {
             let pressure = pressure(depth);
             let mut air = bag.air;
             let mut venting = false;
+            let mut filling = false;
             if worked == Some(index) && input.b {
                 venting = air > 0.0;
                 air = (air - tuning.vent_rate * pressure * DT).max(0.0);
@@ -334,6 +337,7 @@ impl World {
                 let taken = (tuning.fill_rate * pressure * DT).min(self.dive.air);
                 self.dive.air -= taken;
                 air += taken;
+                filling = taken > 0.0;
             }
             let most = capacity(pressure, tuning.v_max);
             let spilling = air > most;
@@ -350,6 +354,7 @@ impl World {
             }
             let bag = &mut self.bags[index];
             (bag.air, bag.venting, bag.spilling) = (air, venting, spilling);
+            bag.filling = filling;
         }
         if self.crane.hooked {
             self.winch();
@@ -368,6 +373,7 @@ impl World {
             id,
             point: index,
             air: 0.0,
+            filling: false,
             venting: false,
             spilling: false,
         });

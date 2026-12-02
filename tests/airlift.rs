@@ -3,8 +3,10 @@
 
 mod common;
 
-use common::{drive, hud_text, put_sub, tuning};
+use common::{dial, drive, hud_text, put_sub, tuning};
 use engine::prelude::*;
+use reclaimer::colors::HULL_LIGHT;
+use reclaimer::hud;
 use reclaimer::{Event, Work, World};
 
 /// Takes away every cell of silt but those `keep` picks.
@@ -68,10 +70,19 @@ fn held_the_airlift_builds_suction_and_clears_the_silt_it_reaches() {
     let ramp = world.tuning.airlift.ramp;
     assert!((world.airlift.suction - 30.0 * ramp * DT).abs() < 1e-4);
     assert!(world.dive.air < air - world.tuning.dive.breathe * 0.5);
-    assert!(
-        hud_text(&world)
-            .iter()
-            .any(|line| line.starts_with("SUCK   75"))
+    // Past gentle, away from the relic: three quarters of its bar, as caution.
+    assert!(world.airlift.suction > world.tuning.airlift.gentle);
+    assert_eq!(
+        dial(&world, hud::SUCTION),
+        Some((
+            Rect::new(
+                x - hud::SUCTION_BAR / 2.0,
+                dial(&world, hud::SUCTION).expect("the bar").0.y,
+                0.75 * hud::SUCTION_BAR,
+                3.0
+            ),
+            HULL_LIGHT
+        ))
     );
 
     let events = drive(&mut world, "a:45");

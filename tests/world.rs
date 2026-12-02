@@ -5,10 +5,11 @@ mod common;
 
 use std::path::Path;
 
-use common::{hud_text, play, tuning};
+use common::{dial, drawn, hud_text, play, tuning};
 use engine::assets::check_folder;
 use engine::prelude::*;
-use reclaimer::{PX_PER_M, World, depth_of, scenarios};
+use reclaimer::colors::{BAG, FOAM, STONE_LIGHT};
+use reclaimer::{PX_PER_M, World, depth_of, hud, scenarios};
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -80,31 +81,45 @@ fn the_first_frame_draws_the_room_the_sub_and_the_relic() {
 
 #[test]
 fn the_hud_reads_the_dials_and_the_load() {
+    // Under the barge, full of air and whole: both bars their whole length,
+    // the depth, an empty hold, and no suction with the airlift off.
     let world = World::new(1, tuning("dive"));
     let text = hud_text(&world);
-    let line = |start: &str| {
-        (text.iter().find(|line| line.starts_with(start)))
-            .unwrap_or_else(|| panic!("no HUD line starts with `{start}`: {text:?}"))
-            .clone()
-    };
-    assert_eq!(line("DEPTH"), "DEPTH  3.3 m");
-    assert_eq!(line("AIR"), "AIR   100 %");
-    assert_eq!(line("HULL"), "HULL  100 %");
-    assert_eq!(line("HOLD"), "HOLD  0/3");
-    assert_eq!(line("LOAD"), "LOAD  59.0 m");
-    assert_eq!(line("LIFT"), "LIFT   0/120 kg");
-    assert_eq!(line("RATE"), "RATE  +0.0 m/s");
-    assert_eq!(line("COND"), "COND 100 %");
-    assert_eq!(line("SUCK"), "SUCK    0 %");
-    assert_eq!(line("BAGS"), "BAGS 0/2");
+    assert!(text.contains(&"3.3m".to_string()), "{text:?}");
+    for id in [hud::AIR, hud::HULL_LEFT] {
+        let (rect, color) = dial(&world, id).expect("a bar");
+        assert_eq!((rect.w, color), (hud::BAR, FOAM), "bar {id}");
+    }
+    assert_eq!((drawn(&world, "held"), drawn(&world, "slot")), (0, 3));
+    assert!(dial(&world, hud::SUCTION).is_none());
+    // The relic is far under the screen: its depth by an arrow, and no gauges.
+    assert!(text.contains(&"59m".to_string()), "{text:?}");
+    assert!(dial(&world, hud::LIFT).is_none());
+
+    // Beside the relic, its gauges: no lift, still, and whole.
+    let world = World::new(1, tuning("shaft"));
+    let (lift, lift_color) = dial(&world, hud::LIFT).expect("the lift gauge");
+    assert_eq!((lift.h, lift_color), (0.0, BAG));
+    let (rate, rate_color) = dial(&world, hud::RATE).expect("the rate gauge");
+    let (whole, whole_color) = dial(&world, hud::CONDITION).expect("the condition");
+    assert_eq!(rate_color, FOAM);
+    assert_eq!(
+        whole.y - rate.y,
+        (hud::GAUGE + 1.0) / 2.0 + 2.0,
+        "the needle of a still relic is not at the gauge's middle"
+    );
+    assert_eq!((whole.w, whole_color), (hud::STRIP, STONE_LIGHT));
     assert!(
-        !text.iter().any(|line| line.starts_with("TILT")),
-        "a tablet has no tilt line"
+        dial(&world, hud::LEVEL).is_none(),
+        "a tablet, which bears any tilt, has a level"
     );
 
-    // A column, which has to be kept level, reads its tilt.
-    let column = World::new(1, common::with_relic("dive", "column"));
-    assert!(hud_text(&column).contains(&"TILT   0 DEG".to_string()));
+    // A column, which has to be kept level, has one, its bubble in the middle.
+    let column = World::new(1, common::with_relic("shaft", "column"));
+    let (bubble, color) = dial(&column, hud::LEVEL).expect("a column's level");
+    let (whole, _) = dial(&column, hud::CONDITION).expect("the condition");
+    assert_eq!(color, FOAM);
+    assert_eq!(bubble.x + bubble.w / 2.0, whole.x + whole.w / 2.0);
 }
 
 #[test]

@@ -45,6 +45,7 @@ A side-view, non-combat submarine salvage game on Clanker Engine, a 2D engine in
 - The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. The guide has the rest.
 - The tests, a file a system: `tests/lift.rs`, `tests/sub.rs`, `tests/relic.rs`, `tests/load.rs`, `tests/crane.rs`, `tests/airlift.rs` for the silt, the pull and how they are drawn, `tests/salvage.rs`, `tests/dive.rs`, `tests/world.rs` for the game as a whole, `tests/sea.rs` for the water, the light and the sub as drawn, `tests/life.rs` for the fish, kelp and jellyfish, `tests/palette.rs`, `tests/dependencies.rs`, `tests/diver.rs` for the diver, its tank, the ladder, the hose, fanning, the lockout and the crevice, `tests/careful_lift.rs`, where a pilot flies a whole dive for each kind of relic from the state, digs, rigs, lifts to the hook and docks, and writes its input to `out/test/careful_KIND.json` for `cargo sim run --set relic.kind=KIND --script`, and `tests/careful_diver.rs`, the same for a diver alone on the reef, which fans the silt, fills the bags down the hose, refills at the ladder when low, hooks and climbs aboard, written to `out/test/careful_diver_KIND.json` for `cargo sim run --set start=reef --set relic.kind=KIND --script`. `tests/common/mod.rs` is what they share, with helpers that put the sub, the diver or the relic somewhere, clear the silt, rig every point, and read a gauge of the HUD (`dial`).
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for every system from it.
+- `NOTES.md` is what changed for the players, which each release carries and the launcher and the games page show: a draft under `# Next`, then each release's notes, newest first. The guide's "Release notes" has its shape.
 
 ## Working rules
 
@@ -53,6 +54,7 @@ A side-view, non-combat submarine salvage game on Clanker Engine, a 2D engine in
 - Write tests with the code. A feature without a headless test is not finished.
 - Keep tool output short by default, because it lands in an agent's context. Write full dumps to files.
 - `cargo test` and `cargo lint` both pass when the work is done.
+- A change a player would notice adds its line under `# Next` in `NOTES.md`, in the player's words, in the commit that makes it. Before a release is tagged, `cargo ship notes TAG` makes the draft that tag's notes: commit it, then tag.
 
 ## Environment
 

@@ -159,5 +159,6 @@ pub fn build(seed: u64, tuning: Tuning) -> World {
         bursts: Vec::new(),
         life,
         prev_input: Input::NONE,
+        help: true,
     }
 }

@@ -1,6 +1,6 @@
 //! The HUD, drawn after the lights so it never dims: the sub's dials, the load's
-//! gauges beside the relic, a hint of what the buttons do now, and the payoff
-//! once the dive has ended. It is gauges, not lines of text, so the water stays
+//! gauges beside the relic, a hint of what the buttons do now, the controls'
+//! panel while it is up, and the payoff once the dive has ended. It is gauges, not lines of text, so the water stays
 //! in view: `w` is a reading, `Y` caution and `b` danger.
 
 use engine::prelude::*;
@@ -107,6 +107,11 @@ fn bars(world: &World) -> Vec<(f32, Color, u32, u32)> {
     }
     bars
 }
+/// The controls' panel, under the dials: its left, top and width; its height is by its rows.
+const HELP: Rect = Rect::new(36.0, 44.0, 248.0, 0.0);
+/// The height of a row of the controls' panel.
+const HELP_LINE: f32 = 9.0;
+
 /// The payoff screen.
 const PAYOFF: Rect = Rect::new(28.0, 20.0, 264.0, 138.0);
 
@@ -130,6 +135,9 @@ pub fn draw(world: &World, d: &mut DrawList, camera: Vec2) {
             suction(world, d, camera);
             dials(world, d);
             fate(world, d);
+            if world.help {
+                help(world, d);
+            }
             if let Some(hint) = hint(world) {
                 let w = hint.len() as f32 * 8.0;
                 let pos = vec2(((CANVAS_W as f32 - w) / 2.0).floor(), HINT_Y);
@@ -462,7 +470,64 @@ pub fn hint(world: &World) -> Option<&'static str> {
     if !world.bags.is_empty() {
         return Some("TOO FAR FROM THE BAGS");
     }
-    None
+    if world.can_lock_out() {
+        return Some("ENTER: LOCK OUT THE DIVER");
+    }
+    Some("ENTER: CONTROLS")
+}
+
+/// The controls' panel: each key and what it does, for the sub and its diver
+/// or, with no sub, the diver alone.
+pub fn controls(world: &World) -> &'static [(&'static str, &'static str)] {
+    if world.has_sub() {
+        &[
+            ("ARROWS", "FLY THE SUB, SWIM"),
+            ("Z", "DIG, RIG A BAG, AIR"),
+            ("", "IT, HOOK THE CRANE"),
+            ("X", "VENT A BAG"),
+            ("ENTER", "SUB STOPPED:"),
+            ("", " LOCK THE DIVER OUT"),
+            ("", "AT THE HATCH: IN"),
+            ("", "UNDER THE BARGE:"),
+            ("", " SURFACE AND SELL"),
+        ]
+    } else {
+        &[
+            ("ARROWS", "SWIM THE DIVER"),
+            ("Z", "FAN SILT, RIG A BAG,"),
+            ("", "AIR IT, HOOK THE CRANE"),
+            ("X", "VENT A BAG"),
+            ("", "BAGS FILL BY THE HOSE"),
+            ("ENTER", "AT THE LADDER:"),
+            ("", " CLIMB ABOARD, SELL"),
+            ("", "THE LADDER FILLS"),
+            ("", " THE DIVER'S TANK"),
+        ]
+    }
+}
+
+/// The controls' panel, over the middle of the screen.
+fn help(world: &World, d: &mut DrawList) {
+    let rows = controls(world);
+    let h = 32.0 + rows.len() as f32 * HELP_LINE;
+    let panel = Rect::new(HELP.x, HELP.y, HELP.w, h);
+    d.rect(panel, INK.with_alpha(225)).tag("hud", 80);
+    d.rect_outline(panel, FOAM).tag("hud", 81);
+    let title = "CONTROLS";
+    let title_x = (panel.x + (panel.w - title.len() as f32 * 8.0) / 2.0).floor();
+    d.text(vec2(title_x, panel.y + 6.0), title, HULL_LIGHT)
+        .tag("hud", 82);
+    let mut y = panel.y + 18.0;
+    for (i, (key, what)) in rows.iter().enumerate() {
+        let id = 83 + 2 * i as u32;
+        d.text(vec2(panel.x + 8.0, y), *key, HULL_LIGHT).tag("hud", id);
+        d.text(vec2(panel.x + 8.0 + 7.0 * 8.0, y), *what, FOAM)
+            .tag("hud", id + 1);
+        y += HELP_LINE;
+    }
+    let close = "ANY KEY: CLOSE";
+    let close_x = (panel.x + (panel.w - close.len() as f32 * 8.0) / 2.0).floor();
+    d.text(vec2(close_x, y + 3.0), close, WATER_7).tag("hud", 79);
 }
 
 /// The end of the dive: how it ended, each line it earned, the total and the

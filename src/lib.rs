@@ -195,6 +195,9 @@ pub struct World {
     pub life: life::Life,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
+    /// Whether the controls' panel is up: at the start of the first dive, and
+    /// on a press of `start` that does nothing else. Any button closes it.
+    pub help: bool,
 }
 
 impl World {
@@ -271,6 +274,11 @@ impl Game for World {
         }
         self.tick += 1;
         self.bursts.retain(|burst| !burst.finished(self.tick));
+        // A press closes the controls' panel, and does what it does as well.
+        let closed = self.help && pressed != Input::NONE;
+        if closed {
+            self.help = false;
+        }
 
         // While the diver is out the arrows swim it, and the sub, parked, drifts.
         if self.diver_out() {
@@ -288,6 +296,12 @@ impl Game for World {
         self.collect(events);
         let mut pressed = pressed;
         if self.lock(&pressed, events) {
+            pressed.start = false;
+        }
+        // `start` ends the dive only docked, so pressed anywhere else it does
+        // nothing but bring up the controls.
+        if pressed.start && !self.docked() {
+            self.help = !closed;
             pressed.start = false;
         }
         self.spend(input, &pressed, events);

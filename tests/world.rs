@@ -5,11 +5,11 @@ mod common;
 
 use std::path::Path;
 
-use common::{dial, drawn, hud_text, play, tuning};
+use common::{dial, drawn, drive, hud_text, play, tuning};
 use engine::assets::check_folder;
 use engine::prelude::*;
 use reclaimer::colors::{BAG, FOAM, STONE_LIGHT};
-use reclaimer::{PX_PER_M, World, depth_of, hud, scenarios};
+use reclaimer::{Event, PX_PER_M, World, depth_of, hud, scenarios};
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -162,4 +162,63 @@ fn a_lift_is_the_same_every_time_and_after_a_restore() {
     if let Err(failure) = check_restore(&run) {
         panic!("a restored run differs: {failure:?}");
     }
+}
+
+#[test]
+fn the_controls_are_up_at_the_first_dive_and_any_key_closes_them() {
+    let mut world = World::new(1, tuning("dive"));
+    assert!(world.help);
+    let text = hud_text(&world);
+    assert!(text.contains(&"CONTROLS".to_string()));
+    assert!(text.contains(&" LOCK THE DIVER OUT".to_string()));
+    // An arrow closes the panel and flies the sub as well.
+    let before = world.physics.body(world.sub.id).expect("the sub").pos;
+    drive(&mut world, "down:10");
+    assert!(!world.help);
+    assert!(!hud_text(&world).contains(&"CONTROLS".to_string()));
+    let after = world.physics.body(world.sub.id).expect("the sub").pos;
+    assert!(after.y > before.y, "the sub went from {before:?} to {after:?}");
+}
+
+#[test]
+fn enter_closes_the_controls_and_still_locks_the_diver_out() {
+    let mut world = World::new(1, tuning("dive"));
+    assert!(world.help && world.can_lock_out());
+    assert!(hud_text(&world).contains(&"ENTER: LOCK OUT THE DIVER".to_string()));
+    let events = drive(&mut world, "start wait:1");
+    assert_eq!(events, [Event::LockedOut]);
+    assert!(!world.help);
+}
+
+#[test]
+fn enter_where_it_does_nothing_else_brings_the_controls_back() {
+    let mut world = World::new(1, tuning("dive"));
+    // Moving, the sub cannot lock out, so `start` has nothing else to do.
+    drive(&mut world, "down:30");
+    assert!(!world.help && !world.can_lock_out() && !world.docked());
+    assert!(hud_text(&world).contains(&"ENTER: CONTROLS".to_string()));
+    let events = drive(&mut world, "down+start");
+    assert!(events.is_empty(), "{events:?}");
+    assert!(world.help && !world.diver_out());
+    drive(&mut world, "wait:1 start");
+    assert!(!world.help);
+}
+
+#[test]
+fn the_reef_shows_the_diver_its_own_controls() {
+    let world = World::new(1, tuning("reef"));
+    assert!(world.help);
+    let text = hud_text(&world);
+    assert!(text.contains(&"SWIM THE DIVER".to_string()));
+    assert!(text.contains(&" CLIMB ABOARD, SELL".to_string()));
+}
+
+#[test]
+fn the_controls_come_up_on_their_own_only_at_the_first_dive() {
+    let mut world = World::new(1, tuning("dive"));
+    drive(&mut world, "down:5 wait:60 up:40 wait:60 start");
+    assert!(world.payoff.is_some(), "the dive did not end at the barge");
+    drive(&mut world, "wait:1 start");
+    assert!(world.payoff.is_none() && world.career.dives == 1);
+    assert!(!world.help);
 }

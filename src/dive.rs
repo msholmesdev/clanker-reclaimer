@@ -243,6 +243,8 @@ impl World {
         let career = self.career.clone();
         *self = World::new(self.seed.wrapping_add(1), self.tuning.clone());
         self.career = career;
+        // The controls' panel opens on its own only at the first dive.
+        self.help = false;
     }
 }
 

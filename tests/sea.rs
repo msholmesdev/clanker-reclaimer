@@ -55,16 +55,20 @@ fn the_sunlight_falls_off_with_depth() {
 fn the_water_darkens_down_the_screen_and_more_in_the_deep() {
     // From the barge, the screen spans 0 to 25 m: its foot is darker than its
     // top, in one frame, and the seabed's water darker than both.
-    let world = World::new(1, tuning("dive"));
+    // The controls' panel is closed, and the foot is read above the hint.
+    let mut world = World::new(1, tuning("dive"));
+    world.help = false;
     assert_eq!(drawn(&world, "sun"), 1);
     let frame = render(&world, Overlay::Off);
     let shallow = brightness(&frame, 20..110, 40..56);
-    let lower = brightness(&frame, 20..110, 160..176);
+    let lower = brightness(&frame, 20..110, 148..164);
     assert!(
         shallow > lower * 1.25,
         "the top of the water is {shallow}, its foot {lower}"
     );
-    let deep = render(&World::new(1, tuning("shaft")), Overlay::Off);
+    let mut deep = World::new(1, tuning("shaft"));
+    deep.help = false;
+    let deep = render(&deep, Overlay::Off);
     let seabed = brightness(&deep, 40..300, 60..90);
     assert!(
         seabed < lower * 0.6,
